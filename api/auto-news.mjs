@@ -1,6 +1,7 @@
 // Vercel Function: Live Car Newsroom RSS Aggregator (Node.js Fluid Compute)
 
 const NEWSROOM_FEEDS = [
+  { id: 'desihood-blogger', brand: 'Desi Hood Blogger', label: 'Desi Hood Cars Official Blogger', rssUrl: 'https://desihoodcar.blogspot.com/feeds/posts/default?alt=rss' },
   { id: 'toyota', brand: 'Toyota', label: 'Toyota Pakistan', rssUrl: 'https://news.google.com/rss/search?q=Toyota%20Pakistan%20cars&hl=en-PK&gl=PK&ceid=PK:en' },
   { id: 'suzuki', brand: 'Suzuki', label: 'Suzuki Pakistan', rssUrl: 'https://news.google.com/rss/search?q=Suzuki%20Pakistan%20cars&hl=en-PK&gl=PK&ceid=PK:en' },
   { id: 'honda', brand: 'Honda', label: 'Honda Pakistan', rssUrl: 'https://news.google.com/rss/search?q=Honda%20Pakistan%20cars&hl=en-PK&gl=PK&ceid=PK:en' },

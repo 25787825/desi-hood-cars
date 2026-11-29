@@ -3,6 +3,12 @@
 
 const NEWSROOM_FEEDS = [
   {
+    id: 'desihood-blogger',
+    brand: 'Desi Hood Blogger',
+    label: 'Desi Hood Cars Official Blogger',
+    rssUrl: 'https://desihoodcar.blogspot.com/feeds/posts/default?alt=rss'
+  },
+  {
     id: 'toyota',
     brand: 'Toyota',
     label: 'Toyota Pakistan',

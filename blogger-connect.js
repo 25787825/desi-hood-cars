@@ -344,9 +344,23 @@ function disconnectBloggerAccount() {
   bloggerState.mailToBloggerEmail = '';
   bloggerState.lastSyncedCount = 0;
   bloggerState.lastSyncStatus = 'Disconnected';
+  if (typeof newsroomState !== 'undefined' && Array.isArray(newsroomState.stories)) {
+    newsroomState.stories = newsroomState.stories.filter(s => !s.isBloggerStory);
+  }
   saveBloggerConfig();
+  if (typeof renderBlogs === 'function') renderBlogs();
   closeModal('modal-blogger-connect');
   showToast('Blogger Disconnected', 'Manual Blogger connection removed.', 'info');
+}
+
+let bloggerPollTimer = null;
+function ensureBloggerAutoPolling() {
+  if (bloggerPollTimer) return;
+  bloggerPollTimer = setInterval(() => {
+    if (bloggerState.connected && bloggerState.autoPullOnLoad && !bloggerState.isSyncing && document.visibilityState !== 'hidden') {
+      syncConnectedBloggerPosts(false);
+    }
+  }, 60 * 1000);
 }
 
 async function syncConnectedBloggerPosts(manualTrigger = false) {
@@ -400,6 +414,7 @@ async function syncConnectedBloggerPosts(manualTrigger = false) {
     const deletedIds = typeof getDeletedBlogIds === 'function' ? getDeletedBlogIds() : new Set();
     const existingIds = new Set((appState.blogs || []).map(b => b.id));
     let addedCount = 0;
+    const syncedNewsroomStories = [];
 
     posts.forEach((post, idx) => {
       if (deletedIds.has(post.id)) return;
@@ -423,6 +438,22 @@ async function syncConnectedBloggerPosts(manualTrigger = false) {
         isBloggerPost: true
       };
 
+      syncedNewsroomStories.push({
+        id: `desihood-blogger-${post.remoteId || idx}`,
+        targetBlogId: mapped.id,
+        brandId: 'desihood-blogger',
+        brand: 'Desi Hood Blogger',
+        title: mapped.title,
+        link: mapped.sourceUrl,
+        image: firstPic,
+        publishedDate: mapped.publishedDate,
+        timestamp: post.publishedRaw ? new Date(post.publishedRaw).getTime() : Date.now(),
+        sourceName: bloggerState.blogName || 'Blogspot',
+        sourceUrl: bloggerState.blogUrl,
+        relatedHeadlines: mapped.excerpt ? [mapped.excerpt] : [],
+        isBloggerStory: true
+      });
+
       if (!existingIds.has(mapped.id)) {
         addedCount++;
         appState.blogs.unshift(mapped);
@@ -434,6 +465,24 @@ async function syncConnectedBloggerPosts(manualTrigger = false) {
       }
     });
 
+    if (typeof newsroomState !== 'undefined') {
+      const existingRss = (newsroomState.stories || []).filter(s => !s.isBloggerStory && s.brandId !== 'desihood-blogger');
+      const blogLinks = new Set(syncedNewsroomStories.map(s => s.link));
+      newsroomState.stories = [
+        ...syncedNewsroomStories,
+        ...existingRss.filter(s => !blogLinks.has(s.link))
+      ];
+      if (!newsroomState.syncedAt) {
+        newsroomState.syncedAt = new Date().toISOString();
+      }
+      const statusEl = document.getElementById('newsroom-sync-status');
+      if (statusEl) {
+        const timeLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        statusEl.textContent = `${newsroomState.stories.length} Stories (Blogger + Live Newsroom) • ${timeLabel}`;
+      }
+    }
+
+    ensureBloggerAutoPolling();
     bloggerState.lastSyncedAt = new Date().toISOString();
     bloggerState.lastSyncedCount = posts.length;
     bloggerState.lastSyncStatus = `Synced ${posts.length} posts (${addedCount} new)`;

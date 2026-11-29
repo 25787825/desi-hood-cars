@@ -3672,6 +3672,10 @@ async function syncBrandAutoUpdates(manualTrigger = false) {
   if (newsroomState.isSyncing) return;
   newsroomState.isSyncing = true;
 
+  if (manualTrigger && typeof syncConnectedBloggerPosts === 'function' && typeof bloggerState !== 'undefined' && bloggerState.connected) {
+    syncConnectedBloggerPosts(false);
+  }
+
   const statusEl = document.getElementById('newsroom-sync-status');
   const syncBtn = document.getElementById('btn-sync-auto-news');
   if (statusEl) statusEl.textContent = 'Syncing Google Auto News...';
@@ -3688,7 +3692,12 @@ async function syncBrandAutoUpdates(manualTrigger = false) {
 
     newsroomState.syncedAt = data?.fetchedAt || new Date().toISOString();
     newsroomState.channels = channels;
-    newsroomState.stories = stories;
+    const preservedBloggerStories = (newsroomState.stories || []).filter(s => s.isBloggerStory);
+    const nonDupBloggerIds = new Set(preservedBloggerStories.map(s => s.link));
+    newsroomState.stories = [
+      ...preservedBloggerStories,
+      ...stories.filter(s => !nonDupBloggerIds.has(s.link))
+    ];
 
     let addedCount = 0;
     if (stories.length) {
@@ -3809,7 +3818,7 @@ function renderNewsroom() {
   }
 
   grid.innerHTML = filtered.slice(0, 12).map((item, idx) => {
-    const blogId = `rss-${item.id}`;
+    const blogId = item.targetBlogId || `rss-${item.id}`;
     const storyThumb = item.image || pickAutoNewsCoverImage(item.title, item.brandId, idx);
     return `
       <div class="rounded-2xl bg-slate-900/85 border border-slate-800 hover:border-emerald-500/40 overflow-hidden flex flex-col justify-between transition-colors">
