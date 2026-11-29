@@ -2088,9 +2088,34 @@
             <i data-lucide="share-2" class="w-4 h-4"></i>
             <span>Share Newsroom</span>
           </button>
+          <button onclick="openBloggerConnectModal()" id="btn-connect-blogger" class="inline-flex items-center space-x-2 px-4 py-3 rounded-xl bg-orange-500/15 hover:bg-orange-500 text-orange-400 hover:text-slate-950 border border-orange-500/30 font-extrabold text-xs uppercase tracking-wider transition-all">
+            <i data-lucide="rss" class="w-4 h-4"></i>
+            <span>Connect Blogger</span>
+          </button>
           <button onclick="openBlogUploadModal()" class="inline-flex items-center space-x-2 px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs uppercase tracking-wider btn-primary-glow transition-all">
             <i data-lucide="plus-circle" class="w-4 h-4"></i>
             <span>Upload Car Blog</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Connected Blogger Status Banner (Shown when user connects Blogger manually) -->
+      <div id="blogger-connection-banner" class="hidden glass-panel rounded-2xl p-4 border border-orange-500/40 bg-orange-500/5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center space-x-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-orange-500/20 border border-orange-500/40 flex items-center justify-center shrink-0">
+            <i data-lucide="rss" class="w-5 h-5 text-orange-400"></i>
+          </div>
+          <div class="min-w-0">
+            <h4 id="blogger-banner-name" class="text-sm font-extrabold text-white truncate">Connected Blogger</h4>
+            <p id="blogger-banner-meta" class="text-[11px] text-orange-300 truncate">Ready for auto post updates</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button type="button" onclick="syncConnectedBloggerPosts(true)" class="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-slate-950 text-xs font-extrabold transition-colors">
+            Sync Blogger Now
+          </button>
+          <button type="button" onclick="openBloggerConnectModal()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs font-bold transition-colors">
+            Blogger Settings
           </button>
         </div>
       </div>
@@ -2576,6 +2601,28 @@
               </button>
               <button type="button" onclick="seedDemoDataToSupabase()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition-colors">
                 Push Local Data to Supabase
+              </button>
+            </div>
+          </div>
+
+          <!-- Manual Blogger Connection Panel (Owner Only) -->
+          <div class="mt-3 p-4 rounded-2xl bg-slate-950/80 border border-orange-500/30 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-extrabold text-white flex items-center space-x-1.5">
+                  <i data-lucide="rss" class="w-4 h-4 text-orange-400"></i>
+                  <span>Manual Blogger Auto-Post Connection</span>
+                </span>
+                <span id="owner-blogger-badge" class="px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 text-[10px] font-black uppercase">Not Connected</span>
+              </div>
+              <p id="owner-blogger-status-text" class="text-[11px] text-slate-400">Connect your Blogger blog manually for automatic post importing &amp; instant auto-post publishing.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="syncConnectedBloggerPosts(true)" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-orange-300 text-xs font-bold border border-slate-700 transition-colors">
+                Sync Blogger Posts
+              </button>
+              <button type="button" onclick="openBloggerConnectModal()" class="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-slate-950 text-xs font-extrabold transition-colors">
+                Connect / Configure Blogger
               </button>
             </div>
           </div>
@@ -3970,6 +4017,10 @@
                 <i data-lucide="ghost" class="w-4 h-4"></i>
                 <span>Snapchat</span>
               </button>
+              <button type="button" onclick="if(typeof aiPosterState !== 'undefined' && aiPosterState.car) pushCarToBlogger(aiPosterState.car.id)" class="sm:col-span-3 py-2.5 px-3 rounded-xl bg-orange-500/15 hover:bg-orange-500 text-orange-300 hover:text-slate-950 border border-orange-500/40 flex items-center justify-center space-x-1.5 transition-colors">
+                <i data-lucide="rss" class="w-4 h-4"></i>
+                <span>Post Car Update to Connected Blogger</span>
+              </button>
               <button type="button" onclick="downloadAiPosterPng()" class="sm:col-span-3 py-2.5 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 flex items-center justify-center space-x-1.5 transition-colors">
                 <i data-lucide="image-down" class="w-4 h-4"></i>
                 <span>Save HD Poster Directly to Gallery</span>
@@ -3978,6 +4029,144 @@
           </div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- MODAL: MANUAL BLOGGER AUTO-POST CONNECTION     -->
+  <!-- ============================================== -->
+  <div id="modal-blogger-connect" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 modal-backdrop" onclick="if(event.target===this) closeModal('modal-blogger-connect')">
+    <div class="bg-slate-900 border border-orange-500/40 rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-y-auto modal-content shadow-2xl relative p-6 sm:p-8">
+      <button onclick="closeModal('modal-blogger-connect')" class="absolute top-5 right-5 text-slate-400 hover:text-white">
+        <i data-lucide="x" class="w-6 h-6"></i>
+      </button>
+
+      <div class="mb-5 pr-8">
+        <div class="flex flex-wrap items-center gap-2 mb-1">
+          <span class="text-xs font-bold uppercase tracking-wider text-orange-400 flex items-center space-x-1.5">
+            <i data-lucide="rss" class="w-4 h-4"></i>
+            <span>Manual Blogger Integration</span>
+          </span>
+          <span id="blogger-modal-status-badge" class="px-2.5 py-0.5 rounded-full bg-orange-500/20 border border-orange-500/40 text-orange-300 text-[10px] font-black uppercase">MANUAL SETUP</span>
+        </div>
+        <h3 class="text-2xl font-extrabold text-white heading-font">Connect Blogger for Auto Post Updates</h3>
+        <p class="text-xs text-slate-400 mt-1">Manually link your Blogger site to automatically pull Blogger posts into Car Blogs &amp; Newsroom and auto-post website updates back to Blogger.</p>
+      </div>
+
+      <form id="blogger-connect-form" onsubmit="handleBloggerConnectSubmit(event)" class="space-y-5">
+        <!-- Step 1: Pull / Sync from Blogger -->
+        <div class="p-4 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-orange-400">1. Connect Your Blogger Blog (Auto-Import Posts)</span>
+            <span class="text-[10px] text-slate-400">Works with any public .blogspot.com URL</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-300 uppercase mb-1">Blog Display Name</label>
+              <input type="text" id="blogger-form-name" placeholder="e.g. Desi Hood Official Blog" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-orange-500">
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-300 uppercase mb-1">Blogger Blog URL *</label>
+              <input type="text" id="blogger-form-url" placeholder="https://yourblog.blogspot.com" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-orange-500">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-300 uppercase mb-1">Blogger Blog ID (Optional)</label>
+              <input type="text" id="blogger-form-id" placeholder="e.g. 7845123490123" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-orange-500">
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-300 uppercase mb-1">Google API Key (Optional)</label>
+              <input type="password" id="blogger-form-apikey" autocomplete="off" placeholder="Optional API v3 Key" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-orange-500">
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-300 uppercase mb-1">Imported Post Category</label>
+              <select id="blogger-form-category" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-orange-500">
+                <option value="Auto News & Updates">Auto News &amp; Updates</option>
+                <option value="Car Reviews">Car Reviews</option>
+                <option value="Buying Guides">Buying Guides</option>
+                <option value="EV & Future Tech">EV &amp; Future Tech</option>
+                <option value="Maintenance & Tuning">Maintenance &amp; Tuning</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="flex items-center space-x-2.5 p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 cursor-pointer text-xs text-slate-200">
+            <input type="checkbox" id="blogger-form-autopull" checked class="rounded border-slate-600 text-orange-500 focus:ring-orange-500">
+            <span><strong>Auto-Sync Blogger Updates</strong> when opening Desi Hood Cars Newsroom &amp; Blogs</span>
+          </label>
+        </div>
+
+        <!-- Step 2: Auto-Post TO Blogger -->
+        <div class="p-4 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">2. Auto-Post Website Updates to Blogger (Optional Push)</span>
+            <span class="text-[10px] text-slate-400">Any 1 method below</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <label class="flex items-center space-x-2.5 p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 cursor-pointer text-xs text-slate-200">
+              <input type="checkbox" id="blogger-form-autopush-blogs" checked class="rounded border-slate-600 text-emerald-500 focus:ring-emerald-500">
+              <span>Auto-post new <strong>Car Blogs</strong></span>
+            </label>
+            <label class="flex items-center space-x-2.5 p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 cursor-pointer text-xs text-slate-200">
+              <input type="checkbox" id="blogger-form-autopush-cars" class="rounded border-slate-600 text-emerald-500 focus:ring-emerald-500">
+              <span>Auto-post new <strong>Dealer Car Listings</strong></span>
+            </label>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-300 uppercase mb-1">Option A: Webhook URL (Apps Script / Zapier / Make)</label>
+            <input type="url" id="blogger-form-webhook" placeholder="https://hook.eu1.make.com/... or https://script.google.com/macros/s/.../exec" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-300 uppercase mb-1">Option B: Blogger OAuth2 Access Token</label>
+              <input type="password" id="blogger-form-oauthtoken" autocomplete="off" placeholder="Requires Blog ID above" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-300 uppercase mb-1">Option C: Mail-to-Blogger Secret Email</label>
+              <input type="email" id="blogger-form-mailto" placeholder="username.secret@blogger.com" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+            </div>
+          </div>
+
+          <details class="text-[11px] text-slate-400 bg-slate-900/60 p-3 rounded-xl border border-slate-800">
+            <summary class="cursor-pointer font-bold text-slate-300">Quick Guide: Where to find Blog URL, Blog ID, or Mail-to-Blogger</summary>
+            <ul class="list-disc pl-4 mt-2 space-y-1">
+              <li><strong>Pull Updates Automatically:</strong> Just paste your public Blogger address (e.g. <code class="text-orange-300">https://yourblog.blogspot.com</code>) and click <strong>Save &amp; Connect Blogger</strong>. First images are used automatically as card &amp; social share thumbnails.</li>
+              <li><strong>Blog ID:</strong> Found inside your Blogger dashboard URL: <code class="text-slate-300">blogger.com/blog/posts/&lt;BLOG_ID&gt;</code>.</li>
+              <li><strong>Mail-to-Blogger:</strong> In Blogger &rarr; <em>Settings &rarr; Email &rarr; Posting using email</em>.</li>
+              <li><strong>No Webhook / Token?</strong> Clicking <em>Post to Blogger</em> on any blog or car still formats &amp; copies clean HTML and opens Blogger directly.</li>
+            </ul>
+          </details>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button type="submit" class="flex-1 py-3 px-4 rounded-xl bg-orange-500 hover:bg-orange-400 text-slate-950 font-extrabold text-xs uppercase tracking-wider transition-colors flex items-center justify-center space-x-2">
+            <i data-lucide="check-circle" class="w-4 h-4"></i>
+            <span>Save &amp; Connect Blogger</span>
+          </button>
+          <button type="button" onclick="readBloggerFormIntoState(); saveBloggerConfig(); syncConnectedBloggerPosts(true)" class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-xs font-bold">
+            Test &amp; Sync Now
+          </button>
+          <button type="button" onclick="testBloggerAutoPost()" class="py-3 px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 border border-emerald-500/30 text-xs font-bold transition-colors">
+            Test Auto-Post
+          </button>
+          <button type="button" onclick="disconnectBloggerAccount()" class="py-3 px-3.5 rounded-xl bg-red-600/15 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 text-xs font-bold transition-colors">
+            Disconnect
+          </button>
+        </div>
+
+        <!-- Recent Activity Log -->
+        <div class="pt-3 border-t border-slate-800">
+          <span class="block text-[11px] font-bold uppercase text-slate-400 mb-2">Recent Blogger Sync &amp; Auto-Post Activity</span>
+          <div id="blogger-push-logs" class="space-y-2 max-h-36 overflow-y-auto"></div>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -4043,6 +4232,7 @@
   <script src="supabase-client.js"></script>
   <script src="motion3d.js"></script>
   <script src="poster-studio.js"></script>
+  <script src="blogger-connect.js"></script>
   <script src="app.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {

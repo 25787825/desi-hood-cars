@@ -99,6 +99,12 @@ document.addEventListener("DOMContentLoaded", () => {
   renderSpareParts();
   renderBlogs();
   syncBrandAutoUpdates(false);
+  if (typeof loadBloggerConfig === "function") {
+    const bCfg = loadBloggerConfig();
+    if (bCfg?.connected && bCfg?.autoPullOnLoad) {
+      syncConnectedBloggerPosts(false);
+    }
+  }
   loadNewCarsPage(false);
   loadYouTubeChannelVideos(false);
   renderBuyerAccountView();
@@ -3035,6 +3041,9 @@ function handleListingSubmit(e) {
     const savedCar = appState.cars.find(c => c.id === carData.id) || carData;
     sbUpsertRecord("cars", mapCarToRow(savedCar));
   }
+  if (!id && typeof bloggerState !== "undefined" && bloggerState.connected && bloggerState.autoPushNewCars && typeof autoPushUpdateToBlogger === "function") {
+    autoPushUpdateToBlogger(buildBloggerHtmlForCar(carData), false);
+  }
   if (shouldOpenPoster && typeof openAiPosterStudio === "function") {
     setTimeout(() => openAiPosterStudio(carData.id), 180);
   }
@@ -3877,6 +3886,12 @@ function renderBlogs() {
   if (isStale && !newsroomState.isSyncing && document.getElementById('view-blogs') && !document.getElementById('view-blogs').classList.contains('hidden')) {
     syncBrandAutoUpdates(false);
   }
+  if (typeof bloggerState !== 'undefined' && bloggerState.connected && bloggerState.autoPullOnLoad && !bloggerState.isSyncing && document.getElementById('view-blogs') && !document.getElementById('view-blogs').classList.contains('hidden')) {
+    const lastBloggerSyncMs = bloggerState.lastSyncedAt ? new Date(bloggerState.lastSyncedAt).getTime() : 0;
+    if (!lastBloggerSyncMs || (Date.now() - lastBloggerSyncMs > 3 * 60 * 1000)) {
+      syncConnectedBloggerPosts(false);
+    }
+  }
 
   const container = document.getElementById("blogs-grid");
   if (!container) return;
@@ -4080,6 +4095,10 @@ function openBlogDetailModal(blogId) {
           <button onclick="shareBlogToFacebook('${blog.id}')" class="px-3 py-1.5 rounded-lg bg-blue-500/15 hover:bg-blue-500 text-blue-400 hover:text-white border border-blue-500/30 text-xs font-bold transition-colors">
             Facebook
           </button>
+          <button onclick="pushBlogToBlogger('${blog.id}')" class="px-3 py-1.5 rounded-lg bg-orange-500/15 hover:bg-orange-500 text-orange-400 hover:text-slate-950 border border-orange-500/30 text-xs font-bold inline-flex items-center space-x-1.5 transition-colors">
+            <i data-lucide="rss" class="w-3.5 h-3.5"></i>
+            <span>Blogger</span>
+          </button>
           <button onclick="shareBlogPost('${blog.id}')" class="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500 text-sky-400 hover:text-slate-950 border border-sky-500/30 text-xs font-bold inline-flex items-center space-x-1.5 transition-colors">
             <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
             <span>Copy / Share</span>
@@ -4216,6 +4235,9 @@ function handleBlogUploadSubmit(e) {
   closeModal("modal-blog-upload");
   renderBlogs();
   renderBrowseMoreBlogsPreview();
+  if (typeof bloggerState !== "undefined" && bloggerState.connected && bloggerState.autoPushNewBlogs && typeof autoPushUpdateToBlogger === "function") {
+    autoPushUpdateToBlogger(buildBloggerHtmlForBlog(newBlog), false);
+  }
 
   showToast("Update Published!", `"${newBlog.title}" is live with its 1st picture set as the public & social thumbnail.`, "success");
 }
