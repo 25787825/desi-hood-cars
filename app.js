@@ -108,6 +108,9 @@ document.addEventListener("DOMContentLoaded", () => {
       syncConnectedBloggerPosts(false);
     }
   }
+  if (typeof loadFacebookPageConfig === "function") {
+    loadFacebookPageConfig();
+  }
   loadNewCarsPage(false);
   loadYouTubeChannelVideos(false);
   renderBuyerAccountView();
@@ -3157,6 +3160,9 @@ function handleListingSubmit(e) {
   if (!id && typeof bloggerState !== "undefined" && bloggerState.connected && bloggerState.autoPushNewCars && typeof autoPushUpdateToBlogger === "function") {
     autoPushUpdateToBlogger(buildBloggerHtmlForCar(carData), false);
   }
+  if (!id && typeof autoPublishCarToFacebookPage === "function" && typeof isFacebookAutoPostReady === "function" && isFacebookAutoPostReady()) {
+    autoPublishCarToFacebookPage(carData, false);
+  }
   if (shouldOpenPoster && typeof openAiPosterStudio === "function") {
     setTimeout(() => openAiPosterStudio(carData.id), 180);
   }
@@ -4253,6 +4259,10 @@ function openBlogDetailModal(blogId) {
             <i data-lucide="rss" class="w-3.5 h-3.5"></i>
             <span>Blogger</span>
           </button>
+          <button onclick="pushBlogToFacebookPageApi('${blog.id}')" class="px-3 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/40 text-xs font-bold inline-flex items-center space-x-1.5 transition-colors">
+            <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+            <span>Post to FB Page</span>
+          </button>
           <button onclick="shareBlogPost('${blog.id}')" class="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500 text-sky-400 hover:text-slate-950 border border-sky-500/30 text-xs font-bold inline-flex items-center space-x-1.5 transition-colors">
             <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
             <span>Copy / Share</span>
@@ -4391,6 +4401,9 @@ function handleBlogUploadSubmit(e) {
   renderBrowseMoreBlogsPreview();
   if (typeof bloggerState !== "undefined" && bloggerState.connected && bloggerState.autoPushNewBlogs && typeof autoPushUpdateToBlogger === "function") {
     autoPushUpdateToBlogger(buildBloggerHtmlForBlog(newBlog), false);
+  }
+  if (typeof autoPublishBlogToFacebookPage === "function" && typeof isFacebookAutoPostReady === "function" && isFacebookAutoPostReady()) {
+    autoPublishBlogToFacebookPage(newBlog, false);
   }
 
   showToast("Update Published!", `"${newBlog.title}" is live with its 1st picture set as the public & social thumbnail.`, "success");

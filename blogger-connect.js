@@ -457,6 +457,9 @@ async function syncConnectedBloggerPosts(manualTrigger = false) {
       if (!existingIds.has(mapped.id)) {
         addedCount++;
         appState.blogs.unshift(mapped);
+        if (typeof autoPublishBlogToFacebookPage === 'function' && typeof facebookPageState !== 'undefined' && facebookPageState.autoPostBloggerSync && typeof isFacebookAutoPostReady === 'function' && isFacebookAutoPostReady()) {
+          autoPublishBlogToFacebookPage(mapped, false);
+        }
       } else {
         const existingIdx = appState.blogs.findIndex(b => b.id === mapped.id);
         if (existingIdx !== -1) {
