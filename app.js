@@ -486,10 +486,11 @@ const SEO_ROUTES = {
 };
 
 function resolveInitialViewFromUrl() {
-  const path = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+  const path = (window.location.pathname || '/').replace(/\/+$/, '').toLowerCase() || '/';
   const params = new URLSearchParams(window.location.search || '');
   const paramView = params.get('view');
   if (paramView && SEO_ROUTES[paramView]) return paramView;
+  if (path === '/blogs' || path === '/newsroom' || path === '/blogger') return 'blogs';
   for (const [viewKey, cfg] of Object.entries(SEO_ROUTES)) {
     if (!cfg.noindex && cfg.path === path) return viewKey;
   }
