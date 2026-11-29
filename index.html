@@ -4049,5 +4049,48 @@
       lucide.createIcons();
     });
   </script>
+  <!-- Blog Section - Posts from Blogger -->
+<div id="blog-list">Loading blogs...</div>
+
+<script>
+// Replace YOUR-BLOG-NAME with your Blogger name
+const BLOGGER_URL = "https://YOUR-BLOG-NAME.blogspot.com/feeds/posts/default?alt=json";
+
+fetch(BLOGGER_URL)
+  .then(response => response.json())
+  .then(data => {
+    let html = "";
+    
+    // If no posts found
+    if (!data.feed.entry) {
+      document.getElementById("blog-list").innerHTML = "No blogs found.";
+      return;
+    }
+
+    data.feed.entry.forEach(post => {
+      let title = post.title.$t;
+      let link = post.link.find(l => l.rel == "alternate").href;
+      let content = post.content ? post.content.$t : "";
+      
+      // Get first image from post
+      let imgMatch = content.match(/src="([^"]+)"/);
+      let image = imgMatch ? imgMatch[1] : "https://via.placeholder.com/600x400";
+
+      html += `
+        <div style="border:1px solid #ddd; padding:15px; margin:10px 0; border-radius:10px;">
+          <img src="${image}" style="width:100%; border-radius:10px;">
+          <h3>${title}</h3>
+          <a href="${link}" target="_blank">Read More</a>
+        </div>
+      `;
+    });
+
+    document.getElementById("blog-list").innerHTML = html;
+  })
+  .catch(error => {
+    document.getElementById("blog-list").innerHTML = "Failed to load blogs.";
+    console.log(error);
+  });
+</script>
 </body>
 </html>
