@@ -298,7 +298,7 @@
       // Load up to 8 dealer photos + brand logo cleanly
       const pics = getCarAllPictures(car).slice(0, 8);
       const [logoImg, ...loadedPics] = await Promise.all([
-        loadImageSafe('gallery/desi-hood-cars-brand.jpg'),
+        loadImageSafe('gallery/desi-hood-cars-brand.jpg?v=2'),
         ...pics.map(src => loadImageSafe(src))
       ]);
       const safePics = loadedPics.map((img, i) => img || loadedPics[0] || null);

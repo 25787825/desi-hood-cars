@@ -498,7 +498,7 @@ function resolveInitialViewFromUrl() {
 }
 
 function updateSeoMetadata(viewName, customMeta = null) {
-  const defaultBrandImg = `${SITE_ORIGIN}/gallery/desi-hood-cars-brand.jpg`;
+  const defaultBrandImg = `${SITE_ORIGIN}/gallery/desi-hood-cars-brand.jpg?v=2`;
   const meta = Object.assign({}, SEO_ROUTES[viewName] || SEO_ROUTES.marketplace, customMeta || {});
   document.title = meta.title;
 
