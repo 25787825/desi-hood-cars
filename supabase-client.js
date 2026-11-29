@@ -49,6 +49,9 @@ function mapDealerToRow(d) {
     name: d.name,
     owner: d.owner || "",
     email: d.email || "",
+    password_hash: d.passwordHash || "",
+    reset_token_hash: d.resetTokenHash || "",
+    reset_token_expires: d.resetTokenExpires || null,
     phone: d.phone || "",
     whatsapp: d.whatsapp || "",
     location: d.location || "",
@@ -75,6 +78,9 @@ function mapRowToDealer(row) {
     name: row.name,
     owner: row.owner || "",
     email: row.email || "",
+    passwordHash: row.password_hash || "",
+    resetTokenHash: row.reset_token_hash || "",
+    resetTokenExpires: row.reset_token_expires || null,
     phone: row.phone || "",
     whatsapp: row.whatsapp || "",
     location: row.location || "",
@@ -187,6 +193,7 @@ function mapRequestToRow(r) {
     phone: r.phone,
     whatsapp: r.whatsapp,
     email: r.email,
+    password_hash: r.passwordHash || "",
     country_name: r.countryName || "",
     city: r.city || "",
     location: r.location || "",
@@ -210,6 +217,7 @@ function mapRowToRequest(row) {
     phone: row.phone,
     whatsapp: row.whatsapp,
     email: row.email,
+    passwordHash: row.password_hash || "",
     countryName: row.country_name || "",
     city: row.city || "",
     location: row.location || "",
@@ -457,14 +465,30 @@ async function syncFromSupabase() {
     }
 
     if (dealersRes.data && dealersRes.data.length > 0) {
-      appState.dealers = dealersRes.data.map(mapRowToDealer);
+      const existingDealers = new Map((appState.dealers || []).map(d => [d.id, d]));
+      const cloudDealers = dealersRes.data.map(row => {
+        const mapped = mapRowToDealer(row);
+        const prev = existingDealers.get(mapped.id);
+        if (prev && prev.passwordHash && !mapped.passwordHash) mapped.passwordHash = prev.passwordHash;
+        return mapped;
+      });
+      const cloudDealerIds = new Set(cloudDealers.map(d => d.id));
+      const localOnlyDealers = (appState.dealers || []).filter(d => !cloudDealerIds.has(d.id));
+      appState.dealers = [...cloudDealers, ...localOnlyDealers];
     }
     if (carsRes.data && carsRes.data.length > 0) {
       appState.cars = carsRes.data.map(mapRowToCar);
     }
     if (reqRes.data && reqRes.data.length > 0) {
+      const existingReqs = new Map((appState.dealerRequests || []).map(r => [r.id, r]));
+      const cloudReqs = reqRes.data.map(row => {
+        const mapped = mapRowToRequest(row);
+        const prev = existingReqs.get(mapped.id);
+        if (prev && prev.passwordHash && !mapped.passwordHash) mapped.passwordHash = prev.passwordHash;
+        return mapped;
+      });
       const localOnly = (appState.dealerRequests || []).filter(lr => !reqRes.data.some(sr => sr.id === lr.id));
-      appState.dealerRequests = [...reqRes.data.map(mapRowToRequest), ...localOnly];
+      appState.dealerRequests = [...cloudReqs, ...localOnly];
     }
     if (blogsRes.data && blogsRes.data.length > 0) {
       appState.blogs = blogsRes.data.map(mapRowToBlog);

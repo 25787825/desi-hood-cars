@@ -10,6 +10,9 @@ CREATE TABLE IF NOT EXISTS public.dealers (
   name TEXT NOT NULL,
   owner TEXT DEFAULT '',
   email TEXT DEFAULT '',
+  password_hash TEXT DEFAULT '',
+  reset_token_hash TEXT DEFAULT '',
+  reset_token_expires TIMESTAMPTZ,
   phone TEXT DEFAULT '',
   whatsapp TEXT DEFAULT '',
   location TEXT NOT NULL DEFAULT '',
@@ -38,6 +41,7 @@ CREATE TABLE IF NOT EXISTS public.dealer_requests (
   phone TEXT NOT NULL,
   whatsapp TEXT NOT NULL,
   email TEXT NOT NULL,
+  password_hash TEXT DEFAULT '',
   country_name TEXT DEFAULT '',
   city TEXT NOT NULL,
   location TEXT NOT NULL,
@@ -161,7 +165,12 @@ CREATE TABLE IF NOT EXISTS public.showroom_owners_pk (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Performance Indexes
+-- Performance Indexes & Safe Column Migrations for Existing Databases
+ALTER TABLE public.dealers ADD COLUMN IF NOT EXISTS password_hash TEXT DEFAULT '';
+ALTER TABLE public.dealers ADD COLUMN IF NOT EXISTS reset_token_hash TEXT DEFAULT '';
+ALTER TABLE public.dealers ADD COLUMN IF NOT EXISTS reset_token_expires TIMESTAMPTZ;
+ALTER TABLE public.dealer_requests ADD COLUMN IF NOT EXISTS password_hash TEXT DEFAULT '';
+CREATE INDEX IF NOT EXISTS idx_dealers_email ON public.dealers(lower(email));
 CREATE INDEX IF NOT EXISTS idx_cars_dealer_id ON public.cars(dealer_id);
 CREATE INDEX IF NOT EXISTS idx_cars_country_status ON public.cars(country, status);
 CREATE INDEX IF NOT EXISTS idx_dealer_requests_status ON public.dealer_requests(status);

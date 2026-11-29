@@ -93,6 +93,9 @@ document.addEventListener("DOMContentLoaded", () => {
   initTheme();
   initCurrency();
   initStorage();
+  if (typeof loadDealerAuthSession === "function") {
+    loadDealerAuthSession();
+  }
   populateDealerDropdown();
   renderMarketplace();
   renderDealersDirectory();
@@ -117,7 +120,12 @@ document.addEventListener("DOMContentLoaded", () => {
   updateLiveEstimate();
   renderMarketplaceRecentlyViewed();
   const initialRoute = resolveInitialViewFromUrl();
-  if (initialRoute && initialRoute !== 'marketplace') {
+  const urlSearchParams = new URLSearchParams(window.location.search || '');
+  const resetTokenParam = urlSearchParams.get('token');
+  const resetEmailParam = urlSearchParams.get('email');
+  if ((initialRoute === 'dealer-reset-password' || resetTokenParam) && typeof openDealerResetPasswordView === 'function') {
+    openDealerResetPasswordView(resetTokenParam || '', resetEmailParam || '');
+  } else if (initialRoute && initialRoute !== 'marketplace') {
     switchView(initialRoute, { skipHistory: true });
   } else {
     updateSeoMetadata('marketplace');
@@ -461,6 +469,18 @@ const SEO_ROUTES = {
     title: 'Dealer Inventory & Leads Management Portal | Desi Hood Cars',
     description: 'Manage showroom vehicle listings, mark sold inventory, and respond to customer inquiries.'
   },
+  'dealer-forgot-password': {
+    path: '/dealer-forgot-password',
+    noindex: true,
+    title: 'Forgot Dealer Password | Desi Hood Cars',
+    description: 'Recover access to your Desi Hood Cars Dealer Portal account.'
+  },
+  'dealer-reset-password': {
+    path: '/reset-password',
+    noindex: true,
+    title: 'Reset Dealer Password | Desi Hood Cars',
+    description: 'Set a new password for your Desi Hood Cars Dealer Portal account.'
+  },
   'about': {
     path: '/about-us',
     title: 'About Desi Hood Cars by Ahmad Raza',
@@ -491,6 +511,9 @@ function resolveInitialViewFromUrl() {
   const paramView = params.get('view');
   if (paramView && SEO_ROUTES[paramView]) return paramView;
   if (path === '/blogs' || path === '/newsroom' || path === '/blogger') return 'blogs';
+  if (path === '/dealer-login') return 'dealer-portal';
+  if (path === '/dealer-forgot-password' || path === '/forgot-password') return 'dealer-forgot-password';
+  if (path === '/reset-password') return 'dealer-reset-password';
   for (const [viewKey, cfg] of Object.entries(SEO_ROUTES)) {
     if (!cfg.noindex && cfg.path === path) return viewKey;
   }
@@ -545,6 +568,8 @@ function switchView(viewName, options = {}) {
     { id: 'become-dealer', el: document.getElementById('view-become-dealer'), btn: document.getElementById('nav-btn-become-dealer') },
     { id: 'buyer-account', el: document.getElementById('view-buyer-account'), btn: document.getElementById('nav-btn-buyer-account') },
     { id: 'dealer-portal', el: document.getElementById('view-dealer-portal'), btn: document.getElementById('nav-btn-portal') },
+    { id: 'dealer-forgot-password', el: document.getElementById('view-dealer-forgot-password'), btn: null },
+    { id: 'dealer-reset-password', el: document.getElementById('view-dealer-reset-password'), btn: null },
     { id: 'owner-console', el: document.getElementById('view-owner-console'), btn: document.getElementById('nav-btn-owner-desk') },
     { id: 'showroom-owners-pk', el: document.getElementById('view-showroom-owners-pk'), btn: document.getElementById('nav-btn-showroom-owners-pk') }
   ];
@@ -593,6 +618,7 @@ function switchView(viewName, options = {}) {
   else if (viewName === 'spare-parts') renderSpareParts();
   else if (viewName === 'buyer-account') renderBuyerAccountView();
   else if (viewName === 'dealer-portal') renderDealerPortal();
+  else if (viewName === 'dealer-forgot-password' && typeof initForgotPasswordView === 'function') initForgotPasswordView();
   else if (viewName === 'owner-console') renderOwnerConsole();
   else if (viewName === 'showroom-owners-pk') renderShowroomOwnersPK();
 
@@ -625,7 +651,9 @@ function setPortalRole(role) {
   } else {
     dealerBtn.className = "px-3 py-1.5 rounded-lg font-semibold transition-all bg-amber-500 text-slate-950 shadow-sm flex items-center space-x-1.5";
     buyerBtn.className = "px-3 py-1.5 rounded-lg font-medium text-slate-400 hover:text-slate-200 transition-all flex items-center space-x-1.5";
-    dealerSwitcher.classList.remove("hidden");
+    if (dealerSwitcher) {
+      dealerSwitcher.classList.toggle("hidden", !appState.isOwnerAuthenticated);
+    }
     switchView('dealer-portal');
   }
 }
@@ -659,6 +687,10 @@ function changeActiveDealer(dealerId) {
 }
 
 function getActiveDealer() {
+  if (!appState.isOwnerAuthenticated && typeof dealerAuthState !== 'undefined' && dealerAuthState.dealer) {
+    const authMatch = appState.dealers.find(d => d.id === dealerAuthState.dealer.id && !d.banned);
+    if (authMatch) return authMatch;
+  }
   const pool = appState.isOwnerAuthenticated
     ? appState.dealers
     : appState.dealers.filter(d => !d.banned);
@@ -1802,7 +1834,47 @@ async function handleDealerRegistration(e) {
   const owner = document.getElementById("reg-owner-name").value.trim();
   const phone = document.getElementById("reg-phone").value.trim();
   const whatsapp = document.getElementById("reg-whatsapp").value.trim();
-  const email = document.getElementById("reg-email").value.trim();
+  const email = document.getElementById("reg-email").value.trim().toLowerCase();
+  const password = document.getElementById("reg-password")?.value || '';
+  const confirmPassword = document.getElementById("reg-confirm-password")?.value || '';
+  const errBanner = document.getElementById("reg-error-banner");
+  if (errBanner) {
+    errBanner.classList.add("hidden");
+    errBanner.textContent = "";
+  }
+
+  if (typeof validateDealerPasswordRules === "function") {
+    const pwdCheck = validateDealerPasswordRules(password, confirmPassword);
+    if (!pwdCheck.ok) {
+      if (errBanner) {
+        errBanner.textContent = pwdCheck.message;
+        errBanner.classList.remove("hidden");
+      }
+      showToast("Password Requirement", pwdCheck.message, "error");
+      return;
+    }
+  }
+
+  let passwordHash = '';
+  if (typeof registerDealerCredentialsOnBackend === "function") {
+    const authReg = await registerDealerCredentialsOnBackend({
+      name,
+      owner,
+      email,
+      password,
+      confirmPassword
+    });
+    if (!authReg.ok) {
+      if (errBanner) {
+        errBanner.textContent = authReg.message;
+        errBanner.classList.remove("hidden");
+      }
+      showToast("Registration Error", authReg.message, "error");
+      return;
+    }
+    passwordHash = authReg.passwordHash || '';
+  }
+
   const country = document.getElementById("reg-country").value.trim();
   const city = document.getElementById("reg-city").value.trim();
   const address = document.getElementById("reg-address").value.trim();
@@ -1829,6 +1901,7 @@ async function handleDealerRegistration(e) {
     phone: phone,
     whatsapp: whatsapp,
     email: email,
+    passwordHash: passwordHash,
     countryName: country,
     city: city,
     location: `${city}, ${country}`,
@@ -1874,6 +1947,31 @@ async function handleDealerRegistration(e) {
 // DEALER MANAGEMENT PORTAL ENGINE (AUTOMATIC SOLD OUT)
 // ==========================================
 function renderDealerPortal() {
+  const canAccess = typeof isDealerPortalAccessAllowed === "function"
+    ? isDealerPortalAccessAllowed()
+    : true;
+  const loginGate = document.getElementById("dealer-login-gate");
+  const portalContent = document.getElementById("dealer-portal-authenticated-content");
+
+  if (typeof updateDealerPortalAuthNav === "function") {
+    updateDealerPortalAuthNav();
+  }
+
+  if (!canAccess) {
+    if (loginGate) loginGate.classList.remove("hidden");
+    if (portalContent) portalContent.classList.add("hidden");
+    lucide.createIcons();
+    return;
+  }
+
+  if (loginGate) loginGate.classList.add("hidden");
+  if (portalContent) portalContent.classList.remove("hidden");
+
+  const logoutBtn = document.getElementById("btn-dealer-logout");
+  if (logoutBtn) {
+    logoutBtn.classList.toggle("hidden", !(typeof isDealerSessionAuthenticated === "function" && isDealerSessionAuthenticated()));
+  }
+
   const dealer = getActiveDealer();
   const ownerBar = document.getElementById("owner-dealer-portal-bar");
   const bannedAlert = document.getElementById("banned-dealer-alert");
@@ -2883,6 +2981,14 @@ function handleListingMultiPhotosUpload(inputEl) {
 }
 
 function openListingModal(carId = null, presetOldCar = false) {
+  if (typeof isDealerPortalAccessAllowed === "function" && !isDealerPortalAccessAllowed()) {
+    switchView('dealer-portal');
+    if (typeof setAuthFeedbackBox === "function") {
+      setAuthFeedbackBox('dealer-login-feedback', 'info', 'Sign in with your approved dealer email & password to list or manage vehicles.');
+    }
+    showToast("Dealer Login Required", "Please sign in to the Dealer Portal before listing a vehicle.", "info");
+    return;
+  }
   const activeDealer = getActiveDealer();
   if (!activeDealer) {
     showToast("No Dealership Selected", "Register or approve an active dealership first.", "error");
@@ -5377,6 +5483,7 @@ function approveDealerRequest(reqId) {
     phone: req.phone,
     whatsapp: req.whatsapp,
     email: req.email,
+    passwordHash: req.passwordHash || '',
     location: req.location,
     country: req.country || 'US',
     address: req.address,
