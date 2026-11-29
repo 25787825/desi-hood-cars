@@ -6,11 +6,11 @@
 
 const BLOGGER_CONFIG_KEY = 'dhc_blogger_connection_v1';
 
-let bloggerState = {
-  connected: false,
-  blogName: '',
-  blogUrl: '',
-  blogId: '',
+const DEFAULT_BLOGGER_CONFIG = {
+  connected: true,
+  blogName: 'Desi Hood Cars (Blogger)',
+  blogUrl: 'https://desihoodcar.blogspot.com',
+  blogId: '7611037710736472845',
   apiKey: '',
   oauthToken: '',
   webhookUrl: '',
@@ -18,10 +18,14 @@ let bloggerState = {
   defaultCategory: 'Auto News & Updates',
   autoPullOnLoad: true,
   autoPushNewBlogs: true,
-  autoPushNewCars: false,
+  autoPushNewCars: false
+};
+
+let bloggerState = {
+  ...DEFAULT_BLOGGER_CONFIG,
   lastSyncedAt: '',
   lastSyncedCount: 0,
-  lastSyncStatus: 'Not connected yet',
+  lastSyncStatus: 'Ready to sync https://desihoodcar.blogspot.com',
   lastPushAt: '',
   recentPushLogs: [],
   isSyncing: false
@@ -62,7 +66,11 @@ function normalizeClientBloggerUrl(raw = '') {
   const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
   try {
     const u = new URL(withProto);
-    return `${u.origin}${u.pathname.replace(/\/+$/, '')}`;
+    let cleanPath = u.pathname.replace(/\/feeds\/posts\/.*$/i, '').replace(/\/+$/, '');
+    if (/\.blogspot\.com$/i.test(u.hostname) || /\.\w+\/\d{4}\/\d{2}\//.test(`${u.hostname}${cleanPath}`)) {
+      cleanPath = '';
+    }
+    return `${u.origin}${cleanPath}`;
   } catch {
     return '';
   }
@@ -267,9 +275,9 @@ function openBloggerConnectModal() {
     if (el) el.checked = Boolean(val);
   };
 
-  setVal('blogger-form-name', bloggerState.blogName);
-  setVal('blogger-form-url', bloggerState.blogUrl);
-  setVal('blogger-form-id', bloggerState.blogId);
+  setVal('blogger-form-name', bloggerState.blogName || (!bloggerState.connected ? '' : DEFAULT_BLOGGER_CONFIG.blogName));
+  setVal('blogger-form-url', bloggerState.blogUrl || (!bloggerState.connected ? DEFAULT_BLOGGER_CONFIG.blogUrl : ''));
+  setVal('blogger-form-id', bloggerState.blogId || (!bloggerState.connected ? DEFAULT_BLOGGER_CONFIG.blogId : ''));
   setVal('blogger-form-apikey', bloggerState.apiKey);
   setVal('blogger-form-category', bloggerState.defaultCategory || 'Auto News & Updates');
   setChk('blogger-form-autopull', bloggerState.autoPullOnLoad !== false);

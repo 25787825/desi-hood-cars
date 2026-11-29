@@ -18,7 +18,11 @@ function normalizeBlogUrl(rawUrl = '') {
     const parsed = new URL(withProto);
     if (!['http:', 'https:'].includes(parsed.protocol)) return '';
     if (isPrivateOrBlockedHost(parsed.hostname)) return '';
-    return `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`;
+    let cleanPath = parsed.pathname.replace(/\/feeds\/posts\/.*$/i, '').replace(/\/+$/, '');
+    if (/\.blogspot\.com$/i.test(parsed.hostname) || /\.\w+\/\d{4}\/\d{2}\//.test(`${parsed.hostname}${cleanPath}`)) {
+      cleanPath = '';
+    }
+    return `${parsed.origin}${cleanPath}`;
   } catch {
     return '';
   }
