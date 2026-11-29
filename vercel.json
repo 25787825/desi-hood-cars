@@ -1,13 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "cleanUrls": true,
-  "trailingSlash": false,
   "rewrites": [
     { "source": "/.netlify/functions/auto-news", "destination": "/api/auto-news" },
     { "source": "/.netlify/functions/new-cars", "destination": "/api/new-cars" },
     { "source": "/.netlify/functions/blogger", "destination": "/api/blogger" },
     { "source": "/share", "destination": "/api/share" },
-    { "source": "/share/:path*", "destination": "/api/share" },
     { "source": "/((?!api/|gallery/|vendor/|.*\\..*).*)", "destination": "/index.html" }
   ],
   "headers": [
