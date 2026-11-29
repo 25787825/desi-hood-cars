@@ -1,5 +1,6 @@
 const SITE_ORIGIN = 'https://desi-hood-cars.vercel.app';
 const DEFAULT_IMAGE = `${SITE_ORIGIN}/gallery/gallery-1.jpg`;
+const DEFAULT_BLOGGER_FEED = 'https://desihoodcar.blogspot.com/feeds/posts/default?alt=json&max-results=15';
 
 const BUILTIN_BLOGS = {
   'blog-1': {
@@ -33,19 +34,64 @@ function escapeHtml(val = '') {
     .replace(/'/g, '&#39;');
 }
 
+function upgradeBloggerThumb(url = '') {
+  let out = String(url || '').trim();
+  if (out.startsWith('//')) out = `https:${out}`;
+  if (/googleusercontent\.com|bp\.blogspot\.com|blogger\.googleusercontent\.com/i.test(out)) {
+    out = out.replace(/\/s\d+(-[a-z0-9-]+)?\//i, '/s1200/');
+    out = out.replace(/=s\d+(-[a-z0-9-]+)?$/i, '=s1200');
+  }
+  return out;
+}
+
 function normalizeImageUrl(rawImg = '') {
   const val = String(rawImg || '').trim();
-  if (!val || val.startsWith('data:') || val.length > 1000) return DEFAULT_IMAGE;
-  if (/^https?:\/\//i.test(val)) return val;
-  if (val.startsWith('//')) return `https:${val}`;
+  if (!val || val.startsWith('data:') || val.length > 2200) return DEFAULT_IMAGE;
+  if (/^https?:\/\//i.test(val)) return upgradeBloggerThumb(val);
+  if (val.startsWith('//')) return upgradeBloggerThumb(`https:${val}`);
   const cleanRel = val.replace(/^\/+/, '');
   return `${SITE_ORIGIN}/${cleanRel}`;
 }
 
-export default function handler(req, res) {
+async function lookupLiveBloggerPost(articleId = '') {
+  const remoteId = String(articleId || '').replace(/^blogger-/, '').replace(/^desihood-blogger-/, '');
+  if (!remoteId) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000);
+  try {
+    const r = await fetch(DEFAULT_BLOGGER_FEED, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' }
+    });
+    if (!r.ok) return null;
+    const data = await r.json();
+    const entries = Array.isArray(data?.feed?.entry) ? data.feed.entry : [];
+    const hit = entries.find(e => String(e?.id?.$t || '').includes(remoteId)) || entries[0];
+    if (!hit) return null;
+    const html = hit?.content?.$t || hit?.summary?.$t || '';
+    const imgMatch = html.match(/<img\b[^>]*\bsrc=["']([^"']+)["']/i);
+    const thumb = (imgMatch && imgMatch[1]) || hit?.media$thumbnail?.url || DEFAULT_IMAGE;
+    const textOnly = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    return {
+      title: hit?.title?.$t || 'Desi Hood Cars Blogger Update',
+      description: textOnly.slice(0, 260) || 'Read the latest automotive update on Desi Hood Cars.',
+      image: normalizeImageUrl(thumb)
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export default async function handler(req, res) {
   const q = req.query || {};
   const articleId = String(q.article || q.id || '').trim();
-  const builtin = BUILTIN_BLOGS[articleId] || null;
+  let builtin = BUILTIN_BLOGS[articleId] || null;
+
+  if (!builtin && (!q.img || !q.title) && /^(?:blogger-|desihood-blogger-)/.test(articleId)) {
+    builtin = await lookupLiveBloggerPost(articleId);
+  }
 
   const title = String(q.title || builtin?.title || 'Desi Hood Cars | Automotive News & Reviews').slice(0, 180);
   const desc = String(q.desc || builtin?.description || 'Latest car reviews, automotive industry news & verified showroom listings on Desi Hood Cars.').slice(0, 300);
@@ -64,16 +110,21 @@ export default function handler(req, res) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(title)} | Desi Hood Cars</title>
   <meta name="description" content="${escapeHtml(desc)}">
+  <meta itemprop="name" content="${escapeHtml(title)}">
+  <meta itemprop="description" content="${escapeHtml(desc)}">
+  <meta itemprop="image" content="${escapeHtml(image)}">
   <link rel="canonical" href="${escapeHtml(destUrl)}">
 
-  <!-- Open Graph / WhatsApp / Facebook -->
+  <!-- Open Graph / WhatsApp / Facebook / LinkedIn -->
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Desi Hood Cars">
   <meta property="og:url" content="${escapeHtml(shareUrl)}">
   <meta property="og:title" content="${escapeHtml(title)}">
   <meta property="og:description" content="${escapeHtml(desc)}">
   <meta property="og:image" content="${escapeHtml(image)}">
+  <meta property="og:image:url" content="${escapeHtml(image)}">
   <meta property="og:image:secure_url" content="${escapeHtml(image)}">
+  <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="${escapeHtml(title)}">
@@ -83,6 +134,7 @@ export default function handler(req, res) {
   <meta name="twitter:title" content="${escapeHtml(title)}">
   <meta name="twitter:description" content="${escapeHtml(desc)}">
   <meta name="twitter:image" content="${escapeHtml(image)}">
+  <meta name="twitter:image:src" content="${escapeHtml(image)}">
   <meta name="twitter:image:alt" content="${escapeHtml(title)}">
 
   <meta http-equiv="refresh" content="0;url=${escapeHtml(destUrl)}">

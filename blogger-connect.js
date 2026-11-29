@@ -491,6 +491,11 @@ async function syncConnectedBloggerPosts(manualTrigger = false) {
     if (typeof saveAllState === 'function') saveAllState();
     if (typeof renderBlogs === 'function') renderBlogs();
     if (typeof renderBrowseMoreBlogsPreview === 'function') renderBrowseMoreBlogsPreview();
+    if (window.__pendingDeepArticleId && typeof findBlogOrNewsById === 'function' && findBlogOrNewsById(window.__pendingDeepArticleId)) {
+      const targetId = window.__pendingDeepArticleId;
+      window.__pendingDeepArticleId = null;
+      openBlogDetailModal(targetId);
+    }
 
     addBloggerActivityLog({
       direction: 'pull',

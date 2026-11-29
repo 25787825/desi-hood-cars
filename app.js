@@ -124,8 +124,14 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   const deepArticleId = new URLSearchParams(window.location.search || '').get('article');
   if (deepArticleId) {
+    window.__pendingDeepArticleId = deepArticleId;
     switchView('blogs', { skipHistory: true });
-    setTimeout(() => openBlogDetailModal(deepArticleId), 120);
+    setTimeout(() => {
+      if (findBlogOrNewsById(deepArticleId)) {
+        window.__pendingDeepArticleId = null;
+        openBlogDetailModal(deepArticleId);
+      }
+    }, 120);
   }
   checkPrivateOwnerRoute();
   if (typeof syncFromSupabase === "function") {
@@ -3499,7 +3505,7 @@ function toAbsoluteShareImageUrl(rawImg = '', titleHint = '') {
     ? window.location.origin
     : SITE_ORIGIN;
   const trimmed = String(rawImg || '').trim();
-  if (!trimmed || trimmed.startsWith('data:') || trimmed.length > 900) {
+  if (!trimmed || trimmed.startsWith('data:') || trimmed.length > 2200) {
     const inferred = pickAutoNewsCoverImage(titleHint, titleHint, 0);
     return /^https?:\/\//i.test(inferred) ? inferred : `${origin}/${inferred.replace(/^\/+/, '')}`;
   }
@@ -3511,11 +3517,13 @@ function toAbsoluteShareImageUrl(rawImg = '', titleHint = '') {
 function findBlogOrNewsById(blogId) {
   const foundBlog = (appState.blogs || []).find(b => b.id === blogId);
   if (foundBlog) return foundBlog;
-  const rawId = String(blogId || '').replace(/^rss-/, '');
-  const story = (newsroomState.stories || []).find(s => `rss-${s.id}` === blogId || s.id === rawId);
+  const rawId = String(blogId || '').replace(/^rss-/, '').replace(/^desihood-blogger-/, 'blogger-');
+  const altFound = (appState.blogs || []).find(b => b.id === rawId);
+  if (altFound) return altFound;
+  const story = (newsroomState.stories || []).find(s => `rss-${s.id}` === blogId || s.targetBlogId === blogId || s.id === rawId);
   if (!story) return null;
   return {
-    id: `rss-${story.id}`,
+    id: story.targetBlogId || `rss-${story.id}`,
     title: story.title,
     category: 'Auto News & Updates',
     author: story.sourceName || `${story.brand} News`,
@@ -3552,11 +3560,12 @@ function buildBlogShareText(blog) {
     img: absThumb
   });
   const shareUrl = `${shareHost}/share?${params.toString()}`;
+  // Place the OG-enabled shareUrl BEFORE any secondary link so WhatsApp & social apps preview the blog's 1st picture
   const parts = [
     `${blog.title} — Desi Hood Cars`,
     blog.excerpt || '',
-    sourceUrl ? `Source: ${sourceUrl}` : '',
-    `Read with Preview: ${shareUrl}`
+    shareUrl,
+    sourceUrl ? `Source: ${sourceUrl}` : ''
   ].filter(Boolean);
   return {
     title: blog.title,
@@ -3564,6 +3573,25 @@ function buildBlogShareText(blog) {
     url: shareUrl,
     image: absThumb
   };
+}
+
+async function tryFetchBlogImageFile(imageUrl = '', idHint = 'blog') {
+  if (!imageUrl || !navigator.canShare) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1600);
+  try {
+    const res = await fetch(imageUrl, { mode: 'cors', signal: controller.signal });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    if (!blob.type.startsWith('image/')) return null;
+    const ext = blob.type.includes('png') ? 'png' : 'jpg';
+    const file = new File([blob], `desihood-${String(idHint).replace(/[^a-z0-9_-]/gi, '')}.${ext}`, { type: blob.type });
+    return navigator.canShare({ files: [file] }) ? file : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function copyShareText(text, label = 'Update link') {
@@ -3592,6 +3620,16 @@ async function shareBlogPost(blogId) {
   const payload = buildBlogSharePayload(blog);
   if (navigator.share) {
     try {
+      const imageFile = await tryFetchBlogImageFile(payload.image, blog.id);
+      if (imageFile) {
+        await navigator.share({
+          files: [imageFile],
+          title: payload.title,
+          text: `${payload.title} — Desi Hood Cars\n${payload.url}`,
+          url: payload.url
+        });
+        return;
+      }
       await navigator.share({
         title: payload.title,
         text: payload.text,
