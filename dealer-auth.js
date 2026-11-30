@@ -96,6 +96,12 @@ function loadDealerAuthSession() {
       }
       dealerAuthState.token = token;
       dealerAuthState.dealer = liveMatch || dealer;
+      try {
+        localStorage.setItem('dealer_id', dealerAuthState.dealer.id);
+        if (dealerAuthState.dealer.email) {
+          localStorage.setItem('dealer_email', dealerAuthState.dealer.email);
+        }
+      } catch {}
       if (liveMatch && typeof appState !== 'undefined') {
         appState.activeDealerId = liveMatch.id;
       }
@@ -106,6 +112,10 @@ function loadDealerAuthSession() {
   }
   dealerAuthState.token = '';
   dealerAuthState.dealer = null;
+  try {
+    localStorage.removeItem('dealer_id');
+    localStorage.removeItem('dealer_email');
+  } catch {}
   return null;
 }
 
@@ -116,9 +126,13 @@ function saveDealerAuthSession(token, dealer) {
     if (token && dealer) {
       localStorage.setItem(DEALER_JWT_KEY, token);
       localStorage.setItem(DEALER_SESSION_KEY, JSON.stringify(dealer));
+      localStorage.setItem('dealer_id', dealer.id);
+      localStorage.setItem('dealer_email', dealer.email || '');
     } else {
       localStorage.removeItem(DEALER_JWT_KEY);
       localStorage.removeItem(DEALER_SESSION_KEY);
+      localStorage.removeItem('dealer_id');
+      localStorage.removeItem('dealer_email');
     }
   } catch {
     // ignore quota error
@@ -128,6 +142,16 @@ function saveDealerAuthSession(token, dealer) {
 
 function clearDealerAuthSession() {
   saveDealerAuthSession('', null);
+}
+
+function getCurrentLoggedInDealerId() {
+  if (isDealerSessionAuthenticated() && dealerAuthState.dealer?.id) {
+    return dealerAuthState.dealer.id;
+  }
+  if (typeof appState !== 'undefined' && appState.isOwnerAuthenticated && appState.activeDealerId) {
+    return appState.activeDealerId;
+  }
+  return null;
 }
 
 function isDealerSessionAuthenticated() {
@@ -146,10 +170,35 @@ function isDealerPortalAccessAllowed() {
 }
 
 function updateDealerPortalAuthNav() {
+  const allowed = isDealerPortalAccessAllowed();
   const switcher = document.getElementById('dealer-switcher-wrapper');
   if (switcher && typeof appState !== 'undefined') {
     const showSwitcher = Boolean(appState.isOwnerAuthenticated && appState.currentView === 'dealer-portal');
     switcher.classList.toggle('hidden', !showSwitcher);
+  }
+
+  const navAddBtn = document.getElementById('nav-btn-list-car');
+  if (navAddBtn) {
+    navAddBtn.disabled = !allowed;
+    navAddBtn.title = allowed ? 'Add a new car listing' : 'Please login as a dealer to add a car';
+    navAddBtn.classList.toggle('opacity-60', !allowed);
+    navAddBtn.classList.toggle('cursor-not-allowed', !allowed);
+    const labelSpan = navAddBtn.querySelector('span');
+    if (labelSpan) labelSpan.textContent = allowed ? 'List a Car' : 'Please login';
+  }
+
+  const portalAddBtn = document.getElementById('portal-add-car-btn');
+  if (portalAddBtn) {
+    portalAddBtn.disabled = !allowed;
+    portalAddBtn.title = allowed ? 'Add Vehicle Listing' : 'Please login';
+    const labelSpan = portalAddBtn.querySelector('span');
+    if (labelSpan) labelSpan.textContent = allowed ? 'Add Vehicle Listing' : 'Please login';
+  }
+
+  const portalOldBtn = document.getElementById('portal-add-old-car-btn');
+  if (portalOldBtn) {
+    portalOldBtn.disabled = !allowed;
+    portalOldBtn.title = allowed ? 'List Old Car' : 'Please login';
   }
 }
 
@@ -291,12 +340,16 @@ async function handleDealerLogin(e) {
     }
     appState.activeDealerId = matchedDealer.id;
     appState.currentRole = 'dealer';
+    appState.dealerPortalLoadedForId = null;
     saveDealerAuthSession(res.token, matchedDealer);
     saveAllState();
 
     document.getElementById('dealer-login-form')?.reset();
     setAuthFeedbackBox('dealer-login-feedback', 'success', `Signed in as ${matchedDealer.name}. Loading Dealer Portal...`);
     renderDealerPortal();
+    if (typeof refreshDealerDashboardCars === 'function') {
+      refreshDealerDashboardCars(matchedDealer.id, true);
+    }
     showToast('Dealer Signed In!', `Welcome back to ${matchedDealer.name} Portal.`, 'success');
   } finally {
     if (btn) btn.disabled = false;
@@ -305,6 +358,13 @@ async function handleDealerLogin(e) {
 
 function logoutDealerPortal() {
   clearDealerAuthSession();
+  if (typeof appState !== 'undefined') {
+    appState.dealerPortalCars = [];
+    appState.dealerPortalLoadedForId = null;
+    if (!appState.isOwnerAuthenticated) {
+      appState.activeDealerId = null;
+    }
+  }
   setAuthFeedbackBox('dealer-login-feedback', 'info', 'You have securely logged out. Sign in again to access your Dealer Portal.');
   renderDealerPortal();
   showToast('Dealer Logged Out', 'Dealer Portal is now locked.', 'info');

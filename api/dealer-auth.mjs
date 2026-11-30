@@ -467,8 +467,8 @@ export default async function handler(req, res) {
 
       const newPasswordHash = await hashPassword(body.password);
       if (dealer) {
+        await sbRestPatch('dealers', dealer.id, { password_hash: newPasswordHash });
         await sbRestPatch('dealers', dealer.id, {
-          password_hash: newPasswordHash,
           reset_token_hash: '',
           reset_token_expires: null
         });

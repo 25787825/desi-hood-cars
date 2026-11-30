@@ -73,6 +73,8 @@ CREATE TABLE IF NOT EXISTS public.cars (
   horsepower INTEGER,
   vin TEXT DEFAULT '',
   image TEXT DEFAULT '',
+  image_url TEXT DEFAULT '',
+  location TEXT DEFAULT '',
   description TEXT DEFAULT '',
   features JSONB NOT NULL DEFAULT '[]'::jsonb,
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'sold')),
@@ -170,8 +172,22 @@ ALTER TABLE public.dealers ADD COLUMN IF NOT EXISTS password_hash TEXT DEFAULT '
 ALTER TABLE public.dealers ADD COLUMN IF NOT EXISTS reset_token_hash TEXT DEFAULT '';
 ALTER TABLE public.dealers ADD COLUMN IF NOT EXISTS reset_token_expires TIMESTAMPTZ;
 ALTER TABLE public.dealer_requests ADD COLUMN IF NOT EXISTS password_hash TEXT DEFAULT '';
+ALTER TABLE public.cars ADD COLUMN IF NOT EXISTS image_url TEXT DEFAULT '';
+ALTER TABLE public.cars ADD COLUMN IF NOT EXISTS location TEXT DEFAULT '';
 CREATE INDEX IF NOT EXISTS idx_dealers_email ON public.dealers(lower(email));
 CREATE INDEX IF NOT EXISTS idx_cars_dealer_id ON public.cars(dealer_id);
+
+-- Public Storage Bucket for Uploaded Car Photos (No base64 / blob URLs)
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('car-images', 'car-images', true)
+ON CONFLICT (id) DO UPDATE SET public = true;
+
+DROP POLICY IF EXISTS "public_read_car_images" ON storage.objects;
+CREATE POLICY "public_read_car_images" ON storage.objects FOR SELECT TO anon, authenticated USING (bucket_id = 'car-images');
+DROP POLICY IF EXISTS "public_upload_car_images" ON storage.objects;
+CREATE POLICY "public_upload_car_images" ON storage.objects FOR INSERT TO anon, authenticated WITH CHECK (bucket_id = 'car-images');
+DROP POLICY IF EXISTS "public_update_car_images" ON storage.objects;
+CREATE POLICY "public_update_car_images" ON storage.objects FOR UPDATE TO anon, authenticated USING (bucket_id = 'car-images');
 CREATE INDEX IF NOT EXISTS idx_cars_country_status ON public.cars(country, status);
 CREATE INDEX IF NOT EXISTS idx_dealer_requests_status ON public.dealer_requests(status);
 CREATE INDEX IF NOT EXISTS idx_inquiries_dealer_id ON public.inquiries(dealer_id);

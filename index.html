@@ -239,7 +239,7 @@
           </div>
 
           <!-- Post New Car Button (Quick action) -->
-          <button onclick="openListingModal()" class="hidden sm:inline-flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-semibold bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 btn-primary-glow font-bold">
+          <button id="nav-btn-list-car" onclick="openListingModal()" class="hidden sm:inline-flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-semibold bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 btn-primary-glow font-bold">
             <i data-lucide="plus-circle" class="w-4 h-4"></i>
             <span>List a Car</span>
           </button>
@@ -1986,11 +1986,11 @@
 
             <!-- Portal Action Buttons -->
             <div class="flex flex-wrap items-center gap-3">
-              <button onclick="openListingModal()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm flex items-center space-x-2 transition-all shadow-lg shadow-amber-500/25">
+              <button id="portal-add-car-btn" onclick="openListingModal()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm flex items-center space-x-2 transition-all shadow-lg shadow-amber-500/25">
                 <i data-lucide="plus" class="w-4 h-4"></i>
                 <span>Add Vehicle Listing</span>
               </button>
-              <button onclick="openOldCarListingModal()" class="px-5 py-2.5 rounded-xl bg-orange-500/20 hover:bg-orange-500/30 border border-orange-500/40 text-orange-300 font-bold text-sm flex items-center space-x-2 transition-all">
+              <button id="portal-add-old-car-btn" onclick="openOldCarListingModal()" class="px-5 py-2.5 rounded-xl bg-orange-500/20 hover:bg-orange-500/30 border border-orange-500/40 text-orange-300 font-bold text-sm flex items-center space-x-2 transition-all">
                 <i data-lucide="history" class="w-4 h-4"></i>
                 <span>List Old Car (KM &amp; Working)</span>
               </button>

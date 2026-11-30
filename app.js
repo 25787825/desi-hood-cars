@@ -29,6 +29,10 @@ const CURRENCIES = {
 // Application State
 let appState = {
   cars: [],
+  dealerPortalCars: [],
+  dealerPortalLoadedForId: null,
+  isDealerCarsLoading: false,
+  isPublicCarsLoading: false,
   dealers: [],
   parts: [],
   blogs: [],
@@ -47,7 +51,7 @@ let appState = {
   currentView: 'marketplace',
   currentCurrency: 'USD',
   currentCountry: 'ALL', // 'ALL' = show everything, or country code like 'PK','US','AE'
-  activeDealerId: 'dealer-1',
+  activeDealerId: null,
   activePortalTab: 'inventory',
   activePartsCategory: 'all',
   activeBlogCategory: 'all',
@@ -96,8 +100,12 @@ document.addEventListener("DOMContentLoaded", () => {
   if (typeof loadDealerAuthSession === "function") {
     loadDealerAuthSession();
   }
+  if (typeof updateDealerPortalAuthNav === "function") {
+    updateDealerPortalAuthNav();
+  }
   populateDealerDropdown();
   renderMarketplace();
+  refreshPublicCars();
   renderDealersDirectory();
   renderSpareParts();
   renderBlogs();
@@ -319,7 +327,10 @@ function formatNumber(num) {
 // ==========================================
 function initStorage() {
   try {
-    const storedCars = localStorage.getItem('desihood_cars') || localStorage.getItem('autosphere_cars');
+    // Cars are persisted strictly in Supabase (no localStorage or demo car fallback)
+    localStorage.removeItem('desihood_cars');
+    localStorage.removeItem('autosphere_cars');
+
     const storedDealers = localStorage.getItem('desihood_dealers') || localStorage.getItem('autosphere_dealers');
     const storedParts = localStorage.getItem('desihood_parts');
     const storedBlogs = localStorage.getItem('desihood_blogs');
@@ -330,17 +341,15 @@ function initStorage() {
     const storedCurrentBuyer = localStorage.getItem('desihood_current_buyer');
     const storedDealerRequests = localStorage.getItem('desihood_dealer_requests');
 
-    let parsedCars = storedCars ? JSON.parse(storedCars) : null;
     let parsedDealers = storedDealers ? JSON.parse(storedDealers) : null;
     let parsedParts = storedParts ? JSON.parse(storedParts) : null;
     let parsedBlogs = storedBlogs ? JSON.parse(storedBlogs) : null;
 
-    // Upgrade legacy cached data missing multi-country fields or gallery imports
     const needsSync = !parsedDealers || !parsedDealers.some(d => d.country === 'PK') ||
-                      !parsedCars || !parsedCars.some(c => c.id === 'car-gal-1') ||
                       !parsedParts || !parsedParts.some(p => p.country === 'PK');
 
-    appState.cars = (!needsSync && parsedCars) ? parsedCars : [...INITIAL_CARS];
+    appState.cars = [];
+    appState.dealerPortalCars = [];
     appState.dealers = (!needsSync && parsedDealers) ? parsedDealers : [...INITIAL_DEALERS];
     appState.parts = (!needsSync && parsedParts) ? parsedParts : [...INITIAL_PARTS];
     const defaultBlogs = typeof INITIAL_BLOGS !== 'undefined' ? INITIAL_BLOGS : [];
@@ -364,7 +373,8 @@ function initStorage() {
     updateMarketStatusBar();
   } catch (err) {
     console.warn("Storage fallback to default data", err);
-    appState.cars = [...INITIAL_CARS];
+    appState.cars = [];
+    appState.dealerPortalCars = [];
     appState.dealers = [...INITIAL_DEALERS];
     appState.parts = [...INITIAL_PARTS];
     appState.blogs = [...(typeof INITIAL_BLOGS !== 'undefined' ? INITIAL_BLOGS : [])];
@@ -380,7 +390,8 @@ function initStorage() {
 }
 
 function saveAllState() {
-  localStorage.setItem('desihood_cars', JSON.stringify(appState.cars));
+  localStorage.removeItem('desihood_cars');
+  localStorage.removeItem('autosphere_cars');
   localStorage.setItem('desihood_dealers', JSON.stringify(appState.dealers));
   localStorage.setItem('desihood_parts', JSON.stringify(appState.parts));
   localStorage.setItem('desihood_blogs', JSON.stringify(appState.blogs));
@@ -611,9 +622,15 @@ function switchView(viewName, options = {}) {
     }
   }
 
-  if (viewName === 'marketplace') renderMarketplace();
+  if (viewName === 'marketplace') {
+    renderMarketplace();
+    refreshPublicCars();
+  }
   else if (viewName === 'new-cars') renderNewCarsView();
-  else if (viewName === 'old-cars') renderOldCarsSection();
+  else if (viewName === 'old-cars') {
+    renderOldCarsSection();
+    refreshPublicCars();
+  }
   else if (viewName === 'browse-more') renderBrowseMoreHub();
   else if (viewName === 'blogs') renderBlogs();
   else if (viewName === 'youtube') renderYouTubeView();
@@ -690,14 +707,17 @@ function changeActiveDealer(dealerId) {
 }
 
 function getActiveDealer() {
+  const loggedId = typeof getCurrentLoggedInDealerId === 'function' ? getCurrentLoggedInDealerId() : null;
+  if (!loggedId) return null;
+
   if (!appState.isOwnerAuthenticated && typeof dealerAuthState !== 'undefined' && dealerAuthState.dealer) {
     const authMatch = appState.dealers.find(d => d.id === dealerAuthState.dealer.id && !d.banned);
-    if (authMatch) return authMatch;
+    return authMatch || (!dealerAuthState.dealer.banned ? dealerAuthState.dealer : null);
   }
   const pool = appState.isOwnerAuthenticated
     ? appState.dealers
     : appState.dealers.filter(d => !d.banned);
-  return pool.find(d => d.id === appState.activeDealerId) || pool[0] || null;
+  return pool.find(d => d.id === loggedId) || null;
 }
 
 function getDealerById(id) {
@@ -1946,13 +1966,67 @@ async function handleDealerRegistration(e) {
   lucide.createIcons();
 }
 
+async function refreshPublicCars() {
+  if (appState.isPublicCarsLoading || typeof sbFetchPublicActiveCars !== "function") return;
+  appState.isPublicCarsLoading = true;
+  try {
+    const res = await sbFetchPublicActiveCars();
+    if (!res.ok) {
+      console.error("Public cars fetch from Supabase failed:", res.error);
+      showToast("Database Load Error", `Could not fetch listings from Supabase: ${res.error}`, "error");
+      return;
+    }
+    appState.cars = res.cars || [];
+    renderMarketplace();
+    renderOldCarsSection();
+    updateMarketStatusBar();
+  } finally {
+    appState.isPublicCarsLoading = false;
+  }
+}
+
+async function refreshDealerDashboardCars(dealerId, forceReload = false) {
+  if (!dealerId || typeof sbFetchDealerCars !== "function") return;
+  if (appState.isDealerCarsLoading) return;
+  if (!forceReload && appState.dealerPortalLoadedForId === dealerId) return;
+
+  appState.isDealerCarsLoading = true;
+  const tbody = document.getElementById("dealer-inventory-table-body");
+  if (tbody && appState.dealerPortalLoadedForId !== dealerId) {
+    tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400 text-xs">Loading vehicles from Supabase...</td></tr>`;
+  }
+
+  try {
+    const res = await sbFetchDealerCars(dealerId);
+    if (!res.ok) {
+      console.error("Dealer dashboard fetch from Supabase failed:", res.error);
+      showToast("Dashboard Load Error", `Could not load your vehicles from Supabase: ${res.error}`, "error");
+      appState.dealerPortalCars = [];
+      appState.dealerPortalLoadedForId = dealerId;
+      renderDealerPortal();
+      return;
+    }
+    appState.dealerPortalCars = res.cars || [];
+    appState.dealerPortalLoadedForId = dealerId;
+    renderDealerPortal();
+  } finally {
+    appState.isDealerCarsLoading = false;
+  }
+}
+
+function findCarRecordById(carId) {
+  return (appState.dealerPortalCars || []).find(c => c.id === carId)
+    || (appState.cars || []).find(c => c.id === carId)
+    || null;
+}
+
 // ==========================================
 // DEALER MANAGEMENT PORTAL ENGINE (AUTOMATIC SOLD OUT)
 // ==========================================
 function renderDealerPortal() {
   const canAccess = typeof isDealerPortalAccessAllowed === "function"
     ? isDealerPortalAccessAllowed()
-    : true;
+    : false;
   const loginGate = document.getElementById("dealer-login-gate");
   const portalContent = document.getElementById("dealer-portal-authenticated-content");
 
@@ -1992,10 +2066,14 @@ function renderDealerPortal() {
     if (bannedAlert) bannedAlert.classList.add("hidden");
     const tbody = document.getElementById("dealer-inventory-table-body");
     if (tbody) {
-      tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400 text-xs">No active dealership selected.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400 text-xs">No cars yet</td></tr>`;
     }
     lucide.createIcons();
     return;
+  }
+
+  if (appState.dealerPortalLoadedForId !== dealer.id && !appState.isDealerCarsLoading) {
+    refreshDealerDashboardCars(dealer.id, false);
   }
 
   if (bannedAlert) {
@@ -2014,7 +2092,9 @@ function renderDealerPortal() {
       : `<i data-lucide="ban" class="w-3.5 h-3.5"></i><span>Ban Fraudulent Dealer</span>`;
   }
 
-  const dealerCars = appState.cars.filter(c => c.dealerId === dealer.id);
+  const dealerCars = appState.dealerPortalLoadedForId === dealer.id
+    ? (appState.dealerPortalCars || [])
+    : [];
   const activeCars = dealerCars.filter(c => c.status !== 'sold');
   const soldCars = dealerCars.filter(c => c.status === 'sold');
   const dealerInquiries = appState.inquiries.filter(i => i.dealerId === dealer.id);
@@ -2083,7 +2163,7 @@ function renderDealerInventoryTable(cars) {
     tbody.innerHTML = `
       <tr>
         <td colspan="7" class="py-8 text-center text-slate-400 text-xs">
-          No vehicles in your inventory. Click "Add Vehicle Listing" above to publish your first car!
+          No cars yet. Click "Add Vehicle Listing" above to publish your first car!
         </td>
       </tr>
     `;
@@ -2150,36 +2230,45 @@ function renderDealerInventoryTable(cars) {
   lucide.createIcons();
 }
 
-function toggleCarStatus(carId) {
-  const car = appState.cars.find(c => c.id === carId);
+async function toggleCarStatus(carId) {
+  const car = findCarRecordById(carId);
   if (!car) return;
 
   const dealer = getDealerById(car.dealerId);
+  const nextStatus = car.status === 'sold' ? 'active' : 'sold';
+  const updatedCar = {
+    ...car,
+    status: nextStatus,
+    soldDate: nextStatus === 'sold' ? new Date().toISOString().split('T')[0] : null
+  };
 
-  if (car.status === 'sold') {
-    car.status = 'active';
-    showToast("Status Updated", `${car.make} ${car.model} is now marked as Active in Stock.`, "info");
-  } else {
-    // AUTOMATICALLY PLACES SOLD OUT BOARD ON LISTING
-    car.status = 'sold';
-    car.soldDate = new Date().toISOString().split('T')[0];
-    
-    // Automatically increment dealer sales volume and count
+  if (typeof sbInsertOrUpdateCar === "function") {
+    const res = await sbInsertOrUpdateCar(updatedCar, true);
+    if (!res.ok) {
+      console.error("Failed to update car status in Supabase:", res.error);
+      showToast("Update Failed", `Could not update status in Supabase: ${res.error}`, "error");
+      return;
+    }
+  }
+
+  car.status = nextStatus;
+  if (nextStatus === 'sold') {
+    car.soldDate = updatedCar.soldDate;
     dealer.totalCarsSold = (dealer.totalCarsSold || 0) + 1;
     dealer.totalSalesVolume = (dealer.totalSalesVolume || 0) + (car.price || 0);
-
-    showToast("🎉 Vehicle SOLD OUT!", `Marked ${car.make} ${car.model} as SOLD OUT! Automatic SOLD OUT board placed on listing.`, "success");
+    if (dealer && dealer.id && typeof sbUpsertRecord === "function" && typeof mapDealerToRow === "function") {
+      await sbUpsertRecord("dealers", mapDealerToRow(dealer));
+    }
+    showToast("🎉 Vehicle SOLD OUT!", `Marked ${car.make} ${car.model} as SOLD OUT!`, "success");
+  } else {
+    showToast("Status Updated", `${car.make} ${car.model} is now marked as Active in Stock.`, "info");
   }
 
   saveAllState();
-  if (typeof sbUpsertRecord === "function" && typeof mapCarToRow === "function") {
-    sbUpsertRecord("cars", mapCarToRow(car));
-    if (dealer && dealer.id && typeof mapDealerToRow === "function") {
-      sbUpsertRecord("dealers", mapDealerToRow(dealer));
-    }
-  }
-  renderDealerPortal();
-  renderMarketplace();
+  await Promise.all([
+    refreshDealerDashboardCars(car.dealerId, true),
+    refreshPublicCars()
+  ]);
   renderDealersDirectory();
 }
 
@@ -2258,7 +2347,7 @@ function updateLeadStatus(leadId, newStatus) {
 // CAR INSPECTION & DETAIL MODAL
 // ==========================================
 function openCarDetailModal(carId) {
-  const car = appState.cars.find(c => c.id === carId);
+  const car = findCarRecordById(carId);
   if (!car) return;
 
   recordRecentlyViewedCar(car.id);
@@ -2889,10 +2978,23 @@ function toggleOldCarFormSection() {
 
 const MAX_LISTING_PHOTOS = 8;
 let listingUploadedPhotos = [];
+const listingUploadedFilesMap = new Map();
+
+function clearListingUploadedFiles() {
+  listingUploadedPhotos.forEach(src => {
+    if (typeof src === 'string' && src.startsWith('blob:')) {
+      try { URL.revokeObjectURL(src); } catch {}
+    }
+  });
+  listingUploadedPhotos = [];
+  listingUploadedFilesMap.clear();
+}
 
 function openLatestDealerPoster() {
   const dealer = getActiveDealer();
-  const dealerCars = (appState.cars || []).filter(c => !dealer || c.dealerId === dealer.id);
+  const dealerCars = (dealer && appState.dealerPortalLoadedForId === dealer.id && appState.dealerPortalCars?.length)
+    ? appState.dealerPortalCars
+    : (appState.cars || []).filter(c => !dealer || c.dealerId === dealer.id);
   const targetCar = dealerCars[0] || (appState.cars || [])[0];
   if (!targetCar) {
     showToast("No Cars Yet", "Publish a car listing first to generate its AI Promotional Poster.", "info");
@@ -2915,6 +3017,10 @@ function getAllCurrentListingDraftPhotos() {
 function removeListingPhotoAt(srcToRemove) {
   const mainEl = document.getElementById("form-image");
   const extraEl = document.getElementById("form-extra-images");
+  if (typeof srcToRemove === 'string' && srcToRemove.startsWith('blob:')) {
+    try { URL.revokeObjectURL(srcToRemove); } catch {}
+  }
+  listingUploadedFilesMap.delete(srcToRemove);
   listingUploadedPhotos = listingUploadedPhotos.filter(u => u !== srcToRemove);
   if (extraEl && extraEl.value) {
     extraEl.value = extraEl.value.split(/[\s,\n]+/).filter(u => u && u !== srcToRemove).join(', ');
@@ -2958,29 +3064,23 @@ function handleListingMultiPhotosUpload(inputEl) {
 
   const allowedFiles = files.slice(0, remainingSlots);
   const trimmedCount = files.length - allowedFiles.length;
+  const previewUrls = [];
 
-  let loaded = 0;
-  const batch = [];
-  allowedFiles.forEach((file, idx) => {
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      if (ev.target?.result) batch[idx] = ev.target.result;
-      loaded++;
-      if (loaded === allowedFiles.length) {
-        const clean = batch.filter(Boolean);
-        listingUploadedPhotos = [...listingUploadedPhotos, ...clean].slice(0, MAX_LISTING_PHOTOS);
-        const mainInput = document.getElementById("form-image");
-        if (mainInput && (!mainInput.value.trim() || SAMPLE_CAR_IMAGES.includes(mainInput.value.trim()))) {
-          mainInput.value = clean[0];
-        }
-        refreshListingPhotosPreview();
-        const extraMsg = trimmedCount > 0 ? ` (${trimmedCount} skipped — max ${MAX_LISTING_PHOTOS} pictures per car)` : '';
-        showToast("Pictures Attached", `Added ${clean.length} picture(s) cleanly${extraMsg}.`, trimmedCount > 0 ? "info" : "success");
-        inputEl.value = "";
-      }
-    };
-    reader.readAsDataURL(file);
+  allowedFiles.forEach((file) => {
+    const previewUrl = URL.createObjectURL(file);
+    listingUploadedFilesMap.set(previewUrl, file);
+    previewUrls.push(previewUrl);
   });
+
+  listingUploadedPhotos = [...listingUploadedPhotos, ...previewUrls].slice(0, MAX_LISTING_PHOTOS);
+  const mainInput = document.getElementById("form-image");
+  if (mainInput && (!mainInput.value.trim() || SAMPLE_CAR_IMAGES.includes(mainInput.value.trim()))) {
+    mainInput.value = previewUrls[0];
+  }
+  refreshListingPhotosPreview();
+  const extraMsg = trimmedCount > 0 ? ` (${trimmedCount} skipped — max ${MAX_LISTING_PHOTOS} pictures per car)` : '';
+  showToast("Pictures Selected", `Ready to upload ${previewUrls.length} picture(s) to Supabase Storage${extraMsg}.`, trimmedCount > 0 ? "info" : "success");
+  inputEl.value = "";
 }
 
 function openListingModal(carId = null, presetOldCar = false) {
@@ -2994,14 +3094,14 @@ function openListingModal(carId = null, presetOldCar = false) {
   }
   const activeDealer = getActiveDealer();
   if (!activeDealer) {
-    showToast("No Dealership Selected", "Register or approve an active dealership first.", "error");
+    showToast("Please Login", "Please login as a verified dealer first.", "error");
     return;
   }
   if (activeDealer.banned) {
     showToast("Dealership Banned", "This dealership is banned by the Owner and cannot list vehicles.", "error");
     return;
   }
-  listingUploadedPhotos = [];
+  clearListingUploadedFiles();
   const form = document.getElementById("car-listing-form");
   const title = document.getElementById("listing-modal-title");
   form.reset();
@@ -3010,7 +3110,7 @@ function openListingModal(carId = null, presetOldCar = false) {
   if (curSelect) curSelect.value = appState.currentCurrency;
 
   if (carId) {
-    const car = appState.cars.find(c => c.id === carId);
+    const car = findCarRecordById(carId);
     if (car) {
       title.textContent = `Edit Listing: ${car.make} ${car.model}`;
       document.getElementById("form-car-id").value = car.id;
@@ -3028,9 +3128,8 @@ function openListingModal(carId = null, presetOldCar = false) {
       document.getElementById("form-condition").value = car.condition;
       document.getElementById("form-image").value = car.image;
       const extras = Array.isArray(car.images) ? car.images.filter(u => u && u !== car.image) : [];
-      listingUploadedPhotos = extras.filter(u => u.startsWith('data:'));
       if (document.getElementById("form-extra-images")) {
-        document.getElementById("form-extra-images").value = extras.filter(u => !u.startsWith('data:')).join(', ');
+        document.getElementById("form-extra-images").value = extras.join(', ');
       }
       document.getElementById("form-description").value = car.description;
       if (car.workingDetails) {
@@ -3069,114 +3168,193 @@ function insertSampleImage() {
   refreshListingPhotosPreview();
 }
 
-function handleListingSubmit(e) {
+async function resolveFinalListingImageUrls(rawInputs, dealerId) {
+  const finalUrls = [];
+  for (let i = 0; i < rawInputs.length && finalUrls.length < MAX_LISTING_PHOTOS; i++) {
+    const src = String(rawInputs[i] || '').trim();
+    if (!src) continue;
+
+    const uploadedFile = listingUploadedFilesMap.get(src);
+    if (uploadedFile) {
+      const upRes = await sbUploadCarImageToStorage(uploadedFile, dealerId, uploadedFile.name || `photo-${i + 1}`);
+      if (!upRes.ok) {
+        return { ok: false, error: upRes.error || 'Failed to upload photo to Supabase Storage.' };
+      }
+      finalUrls.push(upRes.publicUrl);
+    } else if (src.startsWith('data:image/')) {
+      const upRes = await sbUploadCarImageToStorage(src, dealerId, `photo-${i + 1}`);
+      if (!upRes.ok) {
+        return { ok: false, error: upRes.error || 'Failed to upload image to Supabase Storage.' };
+      }
+      finalUrls.push(upRes.publicUrl);
+    } else if (src.startsWith('blob:')) {
+      return { ok: false, error: 'Local blob URL cannot be saved directly. Please upload an image file or provide an HTTPS image URL.' };
+    } else if (/^https?:\/\//i.test(src)) {
+      finalUrls.push(src);
+    } else {
+      const baseOrigin = /^https?:$/i.test(window.location.protocol) ? window.location.origin : SITE_ORIGIN;
+      finalUrls.push(`${baseOrigin}/${src.replace(/^\/+/, '')}`);
+    }
+  }
+  return { ok: true, urls: [...new Set(finalUrls)].slice(0, MAX_LISTING_PHOTOS) };
+}
+
+async function handleListingSubmit(e) {
   e.preventDefault();
   const id = document.getElementById("form-car-id").value;
+  const loggedDealerId = typeof getCurrentLoggedInDealerId === "function" ? getCurrentLoggedInDealerId() : null;
   const activeDealer = getActiveDealer();
 
-  const inputPrice = parseFloat(document.getElementById("form-price").value);
-  const inputCurrency = document.getElementById("form-currency") ? document.getElementById("form-currency").value : 'USD';
-  
-  // Normalize price to base USD
-  const rate = CURRENCIES[inputCurrency]?.rate || 1.0;
-  const baseUsdPrice = Math.round(inputPrice / rate);
-
-  const kmRaw = parseInt(document.getElementById("form-kilometers")?.value || 0);
-  const milesRaw = parseInt(document.getElementById("form-mileage")?.value || 0);
-  const kilometers = kmRaw > 0 ? kmRaw : Math.round(milesRaw * 1.60934);
-  const mileage = milesRaw > 0 ? milesRaw : Math.round(kilometers * 0.621371);
-  const condition = document.getElementById("form-condition").value;
-  const color = document.getElementById("form-color")?.value || "Obsidian Black";
-  const isOldCar = condition === 'Old Car' || condition === 'Used';
-
-  const workingDetails = {
-    score: document.getElementById("form-working-score")?.value || "90% Excellent Working",
-    engine: document.getElementById("form-working-engine")?.value.trim() || "10/10 Sealed Engine",
-    body: document.getElementById("form-working-body")?.value.trim() || "Clean Body & Paint",
-    ac: document.getElementById("form-working-ac")?.value.trim() || "Chilled AC & Electronics Working",
-    suspension: document.getElementById("form-working-suspension")?.value.trim() || "Smooth Suspension & Good Tyres",
-    owners: document.getElementById("form-working-owners")?.value.trim() || "Original File & Documents",
-    notes: document.getElementById("form-working-notes")?.value.trim() || ""
-  };
-
-  const mainImgInput = document.getElementById("form-image").value.trim();
-  const extraRaw = (document.getElementById("form-extra-images")?.value || '').trim();
-  const extraUrls = extraRaw ? extraRaw.split(/[\s,\n]+/).filter(Boolean) : [];
-  const rawCombined = [...new Set([
-    ...(mainImgInput ? [mainImgInput] : []),
-    ...listingUploadedPhotos,
-    ...extraUrls
-  ].filter(Boolean))];
-  const allListingPics = rawCombined.slice(0, MAX_LISTING_PHOTOS);
-  const heroImage = allListingPics[0] || SAMPLE_CAR_IMAGES[0];
-  const engineSpec = (document.getElementById("form-engine")?.value || '').trim() || document.getElementById("form-fuel-type").value;
-
-  const carData = {
-    id: id || "car-" + Date.now(),
-    dealerId: activeDealer.id,
-    country: activeDealer.country || (appState.currentCountry !== 'ALL' ? appState.currentCountry : 'US'),
-    make: document.getElementById("form-make").value.trim(),
-    model: document.getElementById("form-model").value.trim(),
-    year: parseInt(document.getElementById("form-year").value),
-    price: baseUsdPrice,
-    mileage: mileage,
-    kilometers: kilometers,
-    color: color,
-    engine: engineSpec,
-    isOldCar: isOldCar,
-    workingDetails: workingDetails,
-    bodyStyle: document.getElementById("form-body-style").value,
-    fuelType: document.getElementById("form-fuel-type").value,
-    transmission: document.getElementById("form-transmission").value,
-    condition: condition,
-    image: heroImage,
-    images: allListingPics.length ? allListingPics : [heroImage],
-    description: document.getElementById("form-description").value.trim() || "Quality inspected by certified specialists.",
-    status: "active",
-    featured: true,
-    createdAt: new Date().toISOString()
-  };
-
-  if (id) {
-    const idx = appState.cars.findIndex(c => c.id === id);
-    if (idx !== -1) appState.cars[idx] = { ...appState.cars[idx], ...carData };
-    showToast("Listing Updated", `${carData.make} ${carData.model} updated (${carData.images.length} photo${carData.images.length > 1 ? 's' : ''}).`, "success");
-  } else {
-    appState.cars.unshift(carData);
-    showToast("Vehicle Listed!", `${carData.make} ${carData.model} published with ${carData.images.length} picture(s)!`, "success");
+  if (!loggedDealerId || !activeDealer) {
+    const errMsg = "Authentication required: No logged-in dealer found. Please login first.";
+    console.error(errMsg);
+    showToast("Please Login", errMsg, "error");
+    return;
   }
 
-  const shouldOpenPoster = document.getElementById("form-auto-poster")?.checked;
-  listingUploadedPhotos = [];
-  saveAllState();
-  closeModal("modal-listing");
-  renderMarketplace();
-  renderOldCarsSection();
-  renderDealerPortal();
-  if (typeof sbUpsertRecord === "function" && typeof mapCarToRow === "function") {
-    const savedCar = appState.cars.find(c => c.id === carData.id) || carData;
-    sbUpsertRecord("cars", mapCarToRow(savedCar));
+  const submitBtn = e.target?.querySelector('button[type="submit"]');
+  const origBtnHtml = submitBtn ? submitBtn.innerHTML : '';
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<span>Saving to Supabase...</span>';
   }
-  if (!id && typeof bloggerState !== "undefined" && bloggerState.connected && bloggerState.autoPushNewCars && typeof autoPushUpdateToBlogger === "function") {
-    autoPushUpdateToBlogger(buildBloggerHtmlForCar(carData), false);
-  }
-  if (!id && typeof autoPublishCarToFacebookPage === "function" && typeof isFacebookAutoPostReady === "function" && isFacebookAutoPostReady()) {
-    autoPublishCarToFacebookPage(carData, false);
-  }
-  if (shouldOpenPoster && typeof openAiPosterStudio === "function") {
-    setTimeout(() => openAiPosterStudio(carData.id), 180);
+
+  try {
+    const inputPrice = parseFloat(document.getElementById("form-price").value);
+    const inputCurrency = document.getElementById("form-currency") ? document.getElementById("form-currency").value : 'USD';
+    const rate = CURRENCIES[inputCurrency]?.rate || 1.0;
+    const baseUsdPrice = Math.round(inputPrice / rate);
+
+    const kmRaw = parseInt(document.getElementById("form-kilometers")?.value || 0);
+    const milesRaw = parseInt(document.getElementById("form-mileage")?.value || 0);
+    const kilometers = kmRaw > 0 ? kmRaw : Math.round(milesRaw * 1.60934);
+    const mileage = milesRaw > 0 ? milesRaw : Math.round(kilometers * 0.621371);
+    const condition = document.getElementById("form-condition").value;
+    const color = document.getElementById("form-color")?.value || "Obsidian Black";
+    const isOldCar = condition === 'Old Car' || condition === 'Used';
+
+    const workingDetails = {
+      score: document.getElementById("form-working-score")?.value || "90% Excellent Working",
+      engine: document.getElementById("form-working-engine")?.value.trim() || "10/10 Sealed Engine",
+      body: document.getElementById("form-working-body")?.value.trim() || "Clean Body & Paint",
+      ac: document.getElementById("form-working-ac")?.value.trim() || "Chilled AC & Electronics Working",
+      suspension: document.getElementById("form-working-suspension")?.value.trim() || "Smooth Suspension & Good Tyres",
+      owners: document.getElementById("form-working-owners")?.value.trim() || "Original File & Documents",
+      notes: document.getElementById("form-working-notes")?.value.trim() || ""
+    };
+
+    const mainImgInput = document.getElementById("form-image").value.trim();
+    const extraRaw = (document.getElementById("form-extra-images")?.value || '').trim();
+    const extraUrls = extraRaw ? extraRaw.split(/[\s,\n]+/).filter(Boolean) : [];
+    const rawCombined = [...new Set([
+      ...(mainImgInput ? [mainImgInput] : []),
+      ...listingUploadedPhotos,
+      ...extraUrls
+    ].filter(Boolean))].slice(0, MAX_LISTING_PHOTOS);
+
+    const resolvedImgs = await resolveFinalListingImageUrls(rawCombined, loggedDealerId);
+    if (!resolvedImgs.ok) {
+      console.error("Image processing/upload error before Supabase car INSERT:", resolvedImgs.error);
+      showToast("Image Upload Failed", resolvedImgs.error, "error");
+      return;
+    }
+
+    const finalImageUrls = resolvedImgs.urls.length ? resolvedImgs.urls : [SAMPLE_CAR_IMAGES[0]];
+    const heroImage = finalImageUrls[0];
+    const engineSpec = (document.getElementById("form-engine")?.value || '').trim() || document.getElementById("form-fuel-type").value;
+
+    const carData = {
+      id: id || "car-" + Date.now(),
+      dealerId: loggedDealerId,
+      country: activeDealer.country || (appState.currentCountry !== 'ALL' ? appState.currentCountry : 'US'),
+      location: activeDealer.location || activeDealer.city || '',
+      make: document.getElementById("form-make").value.trim(),
+      model: document.getElementById("form-model").value.trim(),
+      year: parseInt(document.getElementById("form-year").value),
+      price: baseUsdPrice,
+      mileage: mileage,
+      kilometers: kilometers,
+      color: color,
+      engine: engineSpec,
+      isOldCar: isOldCar,
+      workingDetails: workingDetails,
+      bodyStyle: document.getElementById("form-body-style").value,
+      fuelType: document.getElementById("form-fuel-type").value,
+      transmission: document.getElementById("form-transmission").value,
+      condition: condition,
+      image: heroImage,
+      imageUrl: heroImage,
+      images: finalImageUrls,
+      description: document.getElementById("form-description").value.trim() || "Quality inspected by certified specialists.",
+      status: "active",
+      featured: true,
+      createdAt: new Date().toISOString()
+    };
+
+    const ensureDealerRes = await sbEnsureDealerExistsInDb(activeDealer);
+    if (!ensureDealerRes.ok) {
+      console.error("Dealer record check/upsert failed before car INSERT:", ensureDealerRes.error);
+      showToast("Dealer Sync Error", `Cannot save car because dealer record failed to sync: ${ensureDealerRes.error}`, "error");
+      return;
+    }
+
+    const dbRes = await sbInsertOrUpdateCar(carData, Boolean(id));
+    if (!dbRes.ok) {
+      console.error("Supabase cars INSERT/UPDATE failed:", dbRes.error);
+      showToast("Database Save Failed", `Could not save vehicle to Supabase: ${dbRes.error}`, "error");
+      return;
+    }
+
+    const savedCar = dbRes.car || carData;
+    const shouldOpenPoster = document.getElementById("form-auto-poster")?.checked;
+    clearListingUploadedFiles();
+    closeModal("modal-listing");
+
+    appState.dealerPortalLoadedForId = null;
+    await Promise.all([
+      refreshDealerDashboardCars(loggedDealerId, true),
+      refreshPublicCars()
+    ]);
+
+    showToast(
+      id ? "Listing Updated!" : "Vehicle Saved & Listed!",
+      `${savedCar.make} ${savedCar.model} saved to Supabase (${savedCar.images?.length || 1} photo(s))!`,
+      "success"
+    );
+
+    if (!id && typeof bloggerState !== "undefined" && bloggerState.connected && bloggerState.autoPushNewCars && typeof autoPushUpdateToBlogger === "function") {
+      autoPushUpdateToBlogger(buildBloggerHtmlForCar(savedCar), false);
+    }
+    if (!id && typeof autoPublishCarToFacebookPage === "function" && typeof isFacebookAutoPostReady === "function" && isFacebookAutoPostReady()) {
+      autoPublishCarToFacebookPage(savedCar, false);
+    }
+    if (shouldOpenPoster && typeof openAiPosterStudio === "function") {
+      setTimeout(() => openAiPosterStudio(savedCar.id), 180);
+    }
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = origBtnHtml;
+    }
   }
 }
 
-function deleteCarListing(carId) {
-  if (confirm("Are you sure you want to permanently remove this vehicle listing?")) {
-    appState.cars = appState.cars.filter(c => c.id !== carId);
-    saveAllState();
-    if (typeof sbDeleteRecord === "function") sbDeleteRecord("cars", carId);
-    showToast("Listing Deleted", "Vehicle removed from inventory.", "info");
-    renderDealerPortal();
-    renderMarketplace();
+async function deleteCarListing(carId) {
+  if (!confirm("Are you sure you want to permanently remove this vehicle listing?")) return;
+  const car = findCarRecordById(carId);
+  const res = typeof sbDeleteRecord === "function" ? await sbDeleteRecord("cars", carId) : { ok: false, error: "Supabase unavailable" };
+  if (!res.ok) {
+    console.error("Supabase DELETE car failed:", res.error);
+    showToast("Delete Failed", `Could not delete listing from Supabase: ${res.error}`, "error");
+    return;
   }
+  const dealerId = car?.dealerId || (typeof getCurrentLoggedInDealerId === "function" ? getCurrentLoggedInDealerId() : null);
+  appState.dealerPortalLoadedForId = null;
+  await Promise.all([
+    dealerId ? refreshDealerDashboardCars(dealerId, true) : Promise.resolve(),
+    refreshPublicCars()
+  ]);
+  showToast("Listing Deleted", "Vehicle permanently removed from Supabase.", "info");
 }
 
 // ==========================================

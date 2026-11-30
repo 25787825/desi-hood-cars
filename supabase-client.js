@@ -50,8 +50,6 @@ function mapDealerToRow(d) {
     owner: d.owner || "",
     email: d.email || "",
     password_hash: d.passwordHash || "",
-    reset_token_hash: d.resetTokenHash || "",
-    reset_token_expires: d.resetTokenExpires || null,
     phone: d.phone || "",
     whatsapp: d.whatsapp || "",
     location: d.location || "",
@@ -107,6 +105,9 @@ function mapCarToRow(c) {
   );
   const meta = {};
   if (c.color) meta.color = c.color;
+  if (c.location) meta.location = c.location;
+  if (c.engine) meta.engine = c.engine;
+  if (Array.isArray(c.images) && c.images.length) meta.images = c.images;
   if (c.isOldCar) meta.isOldCar = true;
   if (c.kilometers !== undefined && c.kilometers !== null && c.kilometers !== "") {
     meta.kilometers = Number(c.kilometers);
@@ -116,6 +117,7 @@ function mapCarToRow(c) {
     cleanFeatures.push("__OLD_META__:" + JSON.stringify(meta));
   }
 
+  const primaryImg = c.imageUrl || c.image || "";
   return {
     id: c.id,
     dealer_id: c.dealerId,
@@ -126,17 +128,20 @@ function mapCarToRow(c) {
     price: Number(c.price),
     mileage: Number(c.mileage || 0),
     body_style: c.bodyStyle || "Sedan",
-    fuel_type: c.fuelType || "Petrol",
+    fuel_type: c.fuelType || "Gasoline",
     transmission: c.transmission || "Automatic",
     condition: c.condition || "Used",
     horsepower: c.horsepower ? Number(c.horsepower) : null,
     vin: c.vin || "",
-    image: c.image || "",
+    image: primaryImg,
+    image_url: primaryImg,
+    location: c.location || "",
     description: c.description || "",
     features: cleanFeatures,
     status: c.status === "sold" ? "sold" : "active",
     sold_date: c.soldDate || null,
-    featured: Boolean(c.featured)
+    featured: Boolean(c.featured),
+    created_at: c.createdAt || new Date().toISOString()
   };
 }
 
@@ -156,10 +161,16 @@ function mapRowToCar(row) {
     }
   }
 
+  const primaryImage = row.image_url || row.image || "";
+  const galleryImages = Array.isArray(meta.images) && meta.images.length
+    ? meta.images
+    : (primaryImage ? [primaryImage] : []);
+
   return {
     id: row.id,
     dealerId: row.dealer_id,
     country: row.country || "US",
+    location: row.location || meta.location || "",
     make: row.make,
     model: row.model,
     year: Number(row.year),
@@ -167,15 +178,18 @@ function mapRowToCar(row) {
     mileage: Number(row.mileage || 0),
     kilometers: meta.kilometers !== undefined ? Number(meta.kilometers) : Math.round(Number(row.mileage || 0) * 1.60934),
     color: meta.color || "",
+    engine: meta.engine || row.fuel_type || "",
     isOldCar: Boolean(meta.isOldCar || row.condition === "Old Car" || row.condition === "Used"),
     workingDetails: meta.workingDetails || null,
     bodyStyle: row.body_style || "Sedan",
-    fuelType: row.fuel_type || "Petrol",
+    fuelType: row.fuel_type || "Gasoline",
     transmission: row.transmission || "Automatic",
     condition: row.condition || "Used",
     horsepower: row.horsepower,
     vin: row.vin || "",
-    image: row.image || "",
+    image: primaryImage,
+    imageUrl: primaryImage,
+    images: galleryImages,
     description: row.description || "",
     features: cleanFeatures,
     status: row.status === "sold" ? "sold" : "active",
@@ -406,10 +420,7 @@ async function seedInitialCloudDataIfEmpty() {
   if (!supabaseClient) return false;
   try {
     if (appState.dealers?.length) {
-      await supabaseClient.from("dealers").upsert(appState.dealers.map(mapDealerToRow), { onConflict: "id" });
-    }
-    if (appState.cars?.length) {
-      await supabaseClient.from("cars").upsert(appState.cars.map(mapCarToRow), { onConflict: "id" });
+      await sbUpsertRecord("dealers", appState.dealers.map(mapDealerToRow));
     }
     if (appState.parts?.length) {
       await supabaseClient.from("spare_parts").upsert(appState.parts.map(mapPartToRow), { onConflict: "id" });
@@ -436,7 +447,7 @@ async function syncFromSupabase() {
   try {
     const [dealersRes, carsRes, reqRes, blogsRes, partsRes, inqRes, buyersRes] = await Promise.all([
       supabaseClient.from("dealers").select("*"),
-      supabaseClient.from("cars").select("*"),
+      supabaseClient.from("cars").select("*").eq("status", "active").order("created_at", { ascending: false }),
       supabaseClient.from("dealer_requests").select("*").order("submitted_at", { ascending: false }),
       supabaseClient.from("blogs").select("*"),
       supabaseClient.from("spare_parts").select("*"),
@@ -446,9 +457,10 @@ async function syncFromSupabase() {
 
     const firstErr = dealersRes.error || carsRes.error || reqRes.error;
     if (firstErr) {
+      console.error("Supabase sync error:", firstErr);
       supabaseSyncState.connected = true;
       supabaseSyncState.schemaReady = false;
-      supabaseSyncState.lastMessage = `Connected to Supabase, waiting for SQL tables (${firstErr.code || firstErr.message}). Local data active.`;
+      supabaseSyncState.lastMessage = `Connected to Supabase, waiting for SQL tables (${firstErr.code || firstErr.message}).`;
       renderSupabaseStatusUI();
       return false;
     }
@@ -456,12 +468,11 @@ async function syncFromSupabase() {
     supabaseSyncState.connected = true;
     supabaseSyncState.schemaReady = true;
 
-    // Auto-populate empty Supabase tables with initial showcase catalog on first sync
     if ((dealersRes.data?.length || 0) === 0 && (carsRes.data?.length || 0) === 0) {
       await seedInitialCloudDataIfEmpty();
-      supabaseSyncState.lastMessage = `Cloud DB initialized & seeded (${appState.dealers.length} dealers, ${appState.cars.length} cars, ${reqRes.data?.length || 0} requests)`;
+      supabaseSyncState.lastMessage = `Cloud DB initialized (${appState.dealers.length} dealers, 0 cars, ${reqRes.data?.length || 0} requests)`;
     } else {
-      supabaseSyncState.lastMessage = `Live Sync Ready (${dealersRes.data?.length || 0} dealers, ${carsRes.data?.length || 0} cars, ${reqRes.data?.length || 0} requests)`;
+      supabaseSyncState.lastMessage = `Live Sync Ready (${dealersRes.data?.length || 0} dealers, ${carsRes.data?.length || 0} active cars, ${reqRes.data?.length || 0} requests)`;
     }
 
     if (dealersRes.data && dealersRes.data.length > 0) {
@@ -476,7 +487,7 @@ async function syncFromSupabase() {
       const localOnlyDealers = (appState.dealers || []).filter(d => !cloudDealerIds.has(d.id));
       appState.dealers = [...cloudDealers, ...localOnlyDealers];
     }
-    if (carsRes.data && carsRes.data.length > 0) {
+    if (Array.isArray(carsRes.data)) {
       appState.cars = carsRes.data.map(mapRowToCar);
     }
     if (reqRes.data && reqRes.data.length > 0) {
@@ -544,20 +555,52 @@ async function syncFromSupabase() {
   }
 }
 
+function extractMissingColumnFromPgError(err) {
+  const msg = String(err?.message || '');
+  const m = msg.match(/Could not find the '([^']+)' column/i)
+    || msg.match(/column\s+(?:[a-z_]+\.)?"?([a-z_0-9]+)"?\s+does not exist/i);
+  return m ? m[1] : null;
+}
+
+async function sbWriteWithOptionalColumnRetry(runQueryFn, payload) {
+  let cleanPayload = Array.isArray(payload)
+    ? payload.map(r => ({ ...r }))
+    : { ...payload };
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const res = await runQueryFn(cleanPayload);
+    if (!res?.error) return { ok: true, data: res.data || null };
+    const missingCol = extractMissingColumnFromPgError(res.error);
+    if (missingCol && (res.error.code === 'PGRST204' || res.error.code === '42703' || res.status === 400)) {
+      console.warn(`Supabase schema lacks optional column "${missingCol}", retrying without it:`, res.error.message);
+      if (Array.isArray(cleanPayload)) {
+        cleanPayload = cleanPayload.map(r => { const copy = { ...r }; delete copy[missingCol]; return copy; });
+      } else {
+        delete cleanPayload[missingCol];
+      }
+      continue;
+    }
+    return { ok: false, error: res.error };
+  }
+  return { ok: false, error: { message: 'Exceeded schema column retry attempts.' } };
+}
+
 async function sbUpsertRecord(table, payload) {
   if (!supabaseClient) initSupabaseClient();
   if (!supabaseClient) return { ok: false, error: "Supabase client unavailable" };
   try {
-    const { error } = await supabaseClient.from(table).upsert(payload, { onConflict: "id" });
-    if (error) {
-      console.warn(`Supabase upsert (${table}) error:`, error.message);
-      return { ok: false, error: error.message };
+    const result = await sbWriteWithOptionalColumnRetry(
+      (body) => supabaseClient.from(table).upsert(body, { onConflict: "id" }),
+      payload
+    );
+    if (!result.ok) {
+      console.error(`Supabase upsert (${table}) error:`, result.error);
+      return { ok: false, error: result.error?.message || "Upsert failed" };
     }
     supabaseSyncState.connected = true;
     supabaseSyncState.schemaReady = true;
     return { ok: true };
   } catch (err) {
-    console.warn(`Supabase upsert (${table}) exception:`, err);
+    console.error(`Supabase upsert (${table}) exception:`, err);
     return { ok: false, error: err.message };
   }
 }
@@ -568,13 +611,168 @@ async function sbDeleteRecord(table, id) {
   try {
     const { error } = await supabaseClient.from(table).delete().eq("id", id);
     if (error) {
-      console.warn(`Supabase delete (${table}) error:`, error.message);
+      console.error(`Supabase delete (${table}) error:`, error);
       return { ok: false, error: error.message };
     }
     return { ok: true };
   } catch (err) {
-    console.warn(`Supabase delete (${table}) exception:`, err);
+    console.error(`Supabase delete (${table}) exception:`, err);
     return { ok: false, error: err.message };
+  }
+}
+
+async function sbUploadCarImageToStorage(fileOrDataUri, dealerId, fileNameHint = "car-photo.jpg") {
+  if (!supabaseClient) initSupabaseClient();
+  if (!supabaseClient || !supabaseClient.storage) {
+    const errMsg = "Supabase Storage client is unavailable.";
+    console.error(errMsg);
+    return { ok: false, error: errMsg };
+  }
+
+  try {
+    let blob = null;
+    let contentType = "image/jpeg";
+    let ext = "jpg";
+
+    if (typeof File !== "undefined" && fileOrDataUri instanceof File) {
+      blob = fileOrDataUri;
+      contentType = fileOrDataUri.type || "image/jpeg";
+      ext = (fileOrDataUri.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+    } else if (typeof fileOrDataUri === "string" && fileOrDataUri.startsWith("data:image/")) {
+      const match = fileOrDataUri.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+      if (!match) {
+        return { ok: false, error: "Invalid image data format." };
+      }
+      contentType = match[1];
+      ext = contentType.includes("png") ? "png" : contentType.includes("webp") ? "webp" : "jpg";
+      const byteStr = atob(match[2]);
+      const bytes = new Uint8Array(byteStr.length);
+      for (let i = 0; i < byteStr.length; i++) bytes[i] = byteStr.charCodeAt(i);
+      blob = new Blob([bytes], { type: contentType });
+    } else {
+      return { ok: false, error: "Unsupported local image format; upload an image file or provide an HTTPS URL." };
+    }
+
+    const safeDealer = String(dealerId || "dealer").replace(/[^a-zA-Z0-9_-]/g, "_");
+    const safeHint = String(fileNameHint || "car").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 32);
+    const objectPath = `${safeDealer}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${safeHint}.${ext}`;
+
+    const { error: uploadErr } = await supabaseClient.storage
+      .from("car-images")
+      .upload(objectPath, blob, { contentType, upsert: true });
+
+    if (uploadErr) {
+      console.error("Supabase Storage upload error (bucket 'car-images'):", uploadErr);
+      return { ok: false, error: uploadErr.message || "Storage upload failed" };
+    }
+
+    const { data: pubData } = supabaseClient.storage.from("car-images").getPublicUrl(objectPath);
+    const publicUrl = pubData?.publicUrl || "";
+    if (!publicUrl || !/^https?:\/\//i.test(publicUrl)) {
+      return { ok: false, error: "Failed to resolve public Storage URL after upload." };
+    }
+    return { ok: true, publicUrl };
+  } catch (err) {
+    console.error("Supabase Storage upload exception:", err);
+    return { ok: false, error: err?.message || "Storage upload failed" };
+  }
+}
+
+async function sbEnsureDealerExistsInDb(dealer) {
+  if (!supabaseClient) initSupabaseClient();
+  if (!supabaseClient || !dealer?.id) return { ok: false, error: "Missing dealer record." };
+  try {
+    const { data: existing, error: selErr } = await supabaseClient
+      .from("dealers")
+      .select("id")
+      .eq("id", dealer.id)
+      .maybeSingle();
+
+    if (selErr) {
+      console.error("Supabase dealer lookup error:", selErr);
+    }
+    if (existing?.id) return { ok: true };
+
+    const insRes = await sbUpsertRecord("dealers", mapDealerToRow(dealer));
+    if (!insRes.ok) {
+      console.error("Failed to ensure dealer row exists in Supabase:", insRes.error);
+      return insRes;
+    }
+    return { ok: true };
+  } catch (err) {
+    console.error("sbEnsureDealerExistsInDb exception:", err);
+    return { ok: false, error: err?.message || "Failed to verify dealer row" };
+  }
+}
+
+async function sbInsertOrUpdateCar(carData, isEdit = false) {
+  if (!supabaseClient) initSupabaseClient();
+  if (!supabaseClient) return { ok: false, error: "Supabase client unavailable." };
+
+  const rowPayload = mapCarToRow(carData);
+  try {
+    const result = await sbWriteWithOptionalColumnRetry(
+      (body) => {
+        if (isEdit) {
+          const { id, created_at, ...updateFields } = body;
+          return supabaseClient.from("cars").update(updateFields).eq("id", id).select().single();
+        }
+        return supabaseClient.from("cars").insert([body]).select().single();
+      },
+      rowPayload
+    );
+
+    if (!result.ok) {
+      console.error("Supabase cars INSERT/UPDATE failed:", result.error);
+      return { ok: false, error: result.error?.message || "Database write rejected (check RLS policies)." };
+    }
+    return { ok: true, car: mapRowToCar(result.data) };
+  } catch (err) {
+    console.error("Supabase cars INSERT/UPDATE exception:", err);
+    return { ok: false, error: err?.message || "Database error." };
+  }
+}
+
+async function sbFetchDealerCars(dealerId) {
+  if (!supabaseClient) initSupabaseClient();
+  if (!supabaseClient) return { ok: false, cars: [], error: "Supabase client unavailable." };
+  if (!dealerId) return { ok: true, cars: [] };
+  try {
+    const { data, error } = await supabaseClient
+      .from("cars")
+      .select("*")
+      .eq("dealer_id", dealerId)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("Supabase SELECT dealer cars error:", error);
+      return { ok: false, cars: [], error: error.message };
+    }
+    return { ok: true, cars: Array.isArray(data) ? data.map(mapRowToCar) : [] };
+  } catch (err) {
+    console.error("Supabase SELECT dealer cars exception:", err);
+    return { ok: false, cars: [], error: err?.message || "Failed to fetch dealer cars." };
+  }
+}
+
+async function sbFetchPublicActiveCars() {
+  if (!supabaseClient) initSupabaseClient();
+  if (!supabaseClient) return { ok: false, cars: [], error: "Supabase client unavailable." };
+  try {
+    const { data, error } = await supabaseClient
+      .from("cars")
+      .select("*")
+      .eq("status", "active")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("Supabase SELECT public active cars error:", error);
+      return { ok: false, cars: [], error: error.message };
+    }
+    return { ok: true, cars: Array.isArray(data) ? data.map(mapRowToCar) : [] };
+  } catch (err) {
+    console.error("Supabase SELECT public active cars exception:", err);
+    return { ok: false, cars: [], error: err?.message || "Failed to load vehicles." };
   }
 }
 

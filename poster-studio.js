@@ -278,7 +278,7 @@
     const canvas = document.getElementById('ai-poster-canvas');
     if (!canvas || !posterState.carId || typeof appState === 'undefined') return;
 
-    const car = appState.cars.find(c => c.id === posterState.carId);
+    const car = typeof findCarRecordById === 'function' ? findCarRecordById(posterState.carId) : appState.cars.find(c => c.id === posterState.carId);
     if (!car) return;
     const dealer = typeof getDealerById === 'function' ? getDealerById(car.dealerId) : (appState.dealers[0] || {});
 
@@ -537,7 +537,7 @@
 
   window.openAiPosterStudio = async function (carId) {
     if (!carId || typeof appState === 'undefined') return;
-    const car = appState.cars.find(c => c.id === carId);
+    const car = typeof findCarRecordById === 'function' ? findCarRecordById(carId) : appState.cars.find(c => c.id === carId);
     if (!car) return;
     const dealer = typeof getDealerById === 'function' ? getDealerById(car.dealerId) : (appState.dealers[0] || {});
 
@@ -564,7 +564,7 @@
     if (type === 'template' && TEMPLATE_THEMES[val]) posterState.template = val;
     if (type === 'hook') {
       posterState.hookIndex = (posterState.hookIndex + 1) % AI_HOOKS.length;
-      const car = appState.cars.find(c => c.id === posterState.carId);
+      const car = typeof findCarRecordById === 'function' ? findCarRecordById(posterState.carId) : appState.cars.find(c => c.id === posterState.carId);
       const dealer = typeof getDealerById === 'function' ? getDealerById(car?.dealerId) : {};
       const captionBox = document.getElementById('ai-poster-caption');
       if (car && captionBox) captionBox.value = generateAiPosterCopy(car, dealer);
@@ -574,7 +574,7 @@
 
   window.downloadAiPosterPng = async function (silentToast = false) {
     const canvas = document.getElementById('ai-poster-canvas');
-    const car = appState.cars.find(c => c.id === posterState.carId);
+    const car = typeof findCarRecordById === 'function' ? findCarRecordById(posterState.carId) : appState.cars.find(c => c.id === posterState.carId);
     if (!canvas || !car) return false;
 
     const filename = `DesiHood-${car.year}-${car.make}-${car.model}-${posterState.format}.png`
@@ -608,7 +608,7 @@
   };
 
   window.shareAiPosterToPlatform = async function (platform) {
-    const car = appState.cars.find(c => c.id === posterState.carId);
+    const car = typeof findCarRecordById === 'function' ? findCarRecordById(posterState.carId) : appState.cars.find(c => c.id === posterState.carId);
     if (!car) return;
     const dealer = typeof getDealerById === 'function' ? getDealerById(car.dealerId) : {};
     const caption = document.getElementById('ai-poster-caption')?.value || generateAiPosterCopy(car, dealer);
