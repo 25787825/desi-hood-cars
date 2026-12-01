@@ -2774,6 +2774,10 @@
               <p class="text-xs text-slate-400 mt-1">Manage dealer approvals, ban fraudulent dealers, moderate car listings, inspect buyer accounts, and control Supabase sync.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <button onclick="openListingModal()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold flex items-center space-x-1.5 transition-colors shadow-lg shadow-emerald-500/20">
+                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                <span>List New Car</span>
+              </button>
               <button onclick="openShowroomOwnersPKPage()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center space-x-1.5 transition-colors shadow-lg shadow-amber-500/20">
                 <i data-lucide="building-2" class="w-3.5 h-3.5"></i>
                 <span>Showroom Owners Pakistan</span>
@@ -2940,6 +2944,10 @@
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <p class="text-xs text-slate-400">Inspect, toggle Featured / Sold status, or delete any vehicle listing across all dealerships.</p>
             <div class="flex items-center gap-2">
+              <button type="button" onclick="openListingModal()" class="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold shrink-0 flex items-center space-x-1.5">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>Add Car</span>
+              </button>
               <button type="button" onclick="refreshAdminDashboardData(true)" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 text-xs font-bold shrink-0 flex items-center space-x-1.5">
                 <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
                 <span>Sync Cars</span>
@@ -3597,6 +3605,11 @@
 
       <form id="car-listing-form" onsubmit="handleListingSubmit(event)" class="space-y-5">
         <input type="hidden" id="form-car-id" value="">
+
+        <div id="form-admin-dealer-wrapper" class="hidden p-3 rounded-xl bg-amber-500/10 border border-amber-500/30">
+          <label class="block text-[11px] font-bold text-amber-300 uppercase mb-1">Admin Mode: Publish Under Dealership *</label>
+          <select id="form-admin-dealer-select" onchange="changeActiveDealer(this.value)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"></select>
+        </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -4493,6 +4506,8 @@
           <p class="font-extrabold text-blue-300">Exact Token Required from Meta Developers:</p>
           <p>Generate a <strong>Never-Expiring Page Access Token</strong> for <strong>Desi Hood Cars (ID: 61597092028976)</strong> with permissions: <code class="text-emerald-300">pages_show_list</code>, <code class="text-emerald-300">pages_read_engagement</code>, <code class="text-emerald-300">pages_manage_posts</code>.</p>
         </div>
+
+        <div id="fb-prepared-post-preview" class="hidden p-3.5 rounded-2xl bg-slate-950/90 border border-blue-500/40 space-y-2"></div>
 
         <div class="flex flex-wrap items-center gap-2.5">
           <button type="submit" class="flex-1 py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs uppercase tracking-wider transition-colors">

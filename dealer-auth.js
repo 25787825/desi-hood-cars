@@ -148,8 +148,15 @@ function getCurrentLoggedInDealerId() {
   if (isDealerSessionAuthenticated() && dealerAuthState.dealer?.id) {
     return dealerAuthState.dealer.id;
   }
-  if (typeof appState !== 'undefined' && appState.isOwnerAuthenticated && appState.activeDealerId) {
-    return appState.activeDealerId;
+  if (typeof appState !== 'undefined' && appState.isOwnerAuthenticated) {
+    const dealers = Array.isArray(appState.dealers) ? appState.dealers : [];
+    const current = dealers.find(d => d.id === appState.activeDealerId && !d.banned);
+    if (current) return current.id;
+    const firstActive = dealers.find(d => !d.banned) || dealers[0];
+    if (firstActive?.id) {
+      appState.activeDealerId = firstActive.id;
+      return firstActive.id;
+    }
   }
   return null;
 }

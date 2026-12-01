@@ -118,7 +118,36 @@ function updateFacebookPageUI() {
   }
 
   renderFacebookPostLogs();
+  renderFacebookPreparedPreview();
   if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+function renderFacebookPreparedPreview() {
+  const box = document.getElementById('fb-prepared-post-preview');
+  if (!box) return;
+  const p = facebookPageState.lastPreparedPost;
+  if (!p || !p.title) {
+    box.classList.add('hidden');
+    box.innerHTML = '';
+    return;
+  }
+  box.classList.remove('hidden');
+  const absImg = typeof toAbsoluteShareImageUrl === 'function'
+    ? toAbsoluteShareImageUrl(p.image, p.title)
+    : (p.image || 'https://desi-hood-cars.vercel.app/gallery/desi-hood-cars-brand.jpg?v=2');
+  box.innerHTML = `
+    <div class="flex items-center justify-between gap-2">
+      <span class="text-[10px] font-black uppercase tracking-wider text-blue-300">Ready Facebook Page Payload (Title + 1st Picture + Link)</span>
+      <span class="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase ${p.status === 'ok' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">${p.status === 'ok' ? 'Posted' : 'Awaiting Token'}</span>
+    </div>
+    <div class="flex items-start gap-3">
+      <img src="${escapeHtml(absImg)}" alt="${escapeHtml(p.title)}" class="w-20 h-14 rounded-xl object-cover border border-slate-700 shrink-0">
+      <div class="min-w-0 text-[11px] space-y-1">
+        <p class="font-bold text-white line-clamp-2">${escapeHtml(p.title)}</p>
+        <p class="text-sky-400 truncate"><a href="${escapeHtml(p.shareUrl)}" target="_blank" rel="noopener noreferrer" class="hover:underline">${escapeHtml(p.shareUrl)}</a></p>
+      </div>
+    </div>
+  `;
 }
 
 function renderFacebookPostLogs() {
@@ -206,6 +235,13 @@ async function autoPublishBlogToFacebookPage(blog, manualTrigger = false) {
     }
   };
 
+  facebookPageState.lastPreparedPost = {
+    title: blog.title,
+    image: firstImg,
+    shareUrl: payload.blog.shareUrl,
+    status: 'pending'
+  };
+
   try {
     const res = await fetch('/api/facebook-post', {
       method: 'POST',
@@ -215,6 +251,7 @@ async function autoPublishBlogToFacebookPage(blog, manualTrigger = false) {
     const data = await res.json().catch(() => ({}));
     if (res.ok && data?.ok) {
       facebookPageState.lastPostAt = new Date().toISOString();
+      facebookPageState.lastPreparedPost.status = 'ok';
       addFacebookPostLog({
         title: blog.title,
         status: 'ok',
@@ -228,6 +265,7 @@ async function autoPublishBlogToFacebookPage(blog, manualTrigger = false) {
     }
 
     const msg = data?.message || `HTTP ${res.status}`;
+    facebookPageState.lastPreparedPost.status = 'error';
     addFacebookPostLog({
       title: blog.title,
       status: 'error',
@@ -235,6 +273,9 @@ async function autoPublishBlogToFacebookPage(blog, manualTrigger = false) {
     });
     if (manualTrigger) {
       showToast('Facebook Auto-Post Setup Needed', msg, 'warning');
+      if (res.status === 503 || !isFacebookAutoPostReady()) {
+        openFacebookConnectModal();
+      }
     }
     return false;
   } catch (err) {

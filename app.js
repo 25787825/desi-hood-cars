@@ -85,7 +85,7 @@ const SAMPLE_PART_IMAGES = [
   "https://images.unsplash.com/photo-1563720223185-11003d516935?auto=format&fit=crop&w=800&q=80",
   "https://images.unsplash.com/photo-1517524008697-84bbe3c3fd98?auto=format&fit=crop&w=800&q=80",
   "https://images.unsplash.com/photo-1578844251758-2f71da64c96f?auto=format&fit=crop&w=800&q=80",
-  "https://images.unsplash.com/photo-1486006920555-c77dce18193b?auto=format&fit=crop&w=800&q=80"
+  "https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=800&q=80"
 ];
 
 const SAMPLE_DEALER_AVATARS = [
@@ -702,7 +702,8 @@ function populateDealerDropdown() {
   }
 
   if (!availableDealers.some(d => d.id === appState.activeDealerId)) {
-    appState.activeDealerId = availableDealers[0].id;
+    const firstActive = availableDealers.find(d => !d.banned) || availableDealers[0];
+    appState.activeDealerId = firstActive.id;
   }
 
   select.innerHTML = availableDealers.map(d => `
@@ -3121,6 +3122,20 @@ function openListingModal(carId = null, presetOldCar = false) {
   const title = document.getElementById("listing-modal-title");
   form.reset();
 
+  const adminDealerWrap = document.getElementById("form-admin-dealer-wrapper");
+  const adminDealerSel = document.getElementById("form-admin-dealer-select");
+  if (adminDealerWrap && adminDealerSel) {
+    if (appState.isOwnerAuthenticated) {
+      const nonBannedDealers = (appState.dealers || []).filter(d => !d.banned);
+      adminDealerSel.innerHTML = nonBannedDealers.map(d =>
+        `<option value="${d.id}" ${d.id === activeDealer.id ? 'selected' : ''}>${escapeHtml(d.name)} (${escapeHtml(d.location || d.country || '')})</option>`
+      ).join('');
+      adminDealerWrap.classList.remove("hidden");
+    } else {
+      adminDealerWrap.classList.add("hidden");
+    }
+  }
+
   const curSelect = document.getElementById("form-currency");
   if (curSelect) curSelect.value = appState.currentCurrency;
 
@@ -3328,7 +3343,8 @@ async function handleListingSubmit(e) {
     appState.dealerPortalLoadedForId = null;
     await Promise.all([
       refreshDealerDashboardCars(loggedDealerId, true),
-      refreshPublicCars()
+      refreshPublicCars(),
+      appState.isOwnerAuthenticated ? refreshAdminDashboardData(true) : Promise.resolve()
     ]);
 
     showToast(
@@ -3365,9 +3381,11 @@ async function deleteCarListing(carId) {
   }
   const dealerId = car?.dealerId || (typeof getCurrentLoggedInDealerId === "function" ? getCurrentLoggedInDealerId() : null);
   appState.dealerPortalLoadedForId = null;
+  appState.adminAllCars = (appState.adminAllCars || []).filter(c => c.id !== carId);
   await Promise.all([
     dealerId ? refreshDealerDashboardCars(dealerId, true) : Promise.resolve(),
-    refreshPublicCars()
+    refreshPublicCars(),
+    appState.isOwnerAuthenticated ? refreshAdminDashboardData(true) : Promise.resolve()
   ]);
   showToast("Listing Deleted", "Vehicle permanently removed from Supabase.", "info");
 }
@@ -4107,6 +4125,11 @@ async function syncBrandAutoUpdates(manualTrigger = false) {
 
     saveAllState();
     renderBlogs();
+    if (window.__pendingDeepArticleId && findBlogOrNewsById(window.__pendingDeepArticleId)) {
+      const pendingId = window.__pendingDeepArticleId;
+      window.__pendingDeepArticleId = null;
+      openBlogDetailModal(pendingId);
+    }
     if (manualTrigger) {
       showToast('Newsroom Updated', `Synced ${stories.length} latest car news stories across ${okChannels} RSS feeds (${addedCount} new).`, 'success');
     }
@@ -4205,7 +4228,10 @@ function renderNewsroom() {
           <button onclick="shareBlogToWhatsApp('${blogId}')" title="Share on WhatsApp" class="p-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 border border-emerald-500/30 transition-colors">
             <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
           </button>
-          <button onclick="shareBlogToFacebook('${blogId}')" title="Share on Facebook" class="px-2 py-1.5 rounded-lg bg-blue-500/15 hover:bg-blue-500 text-blue-400 hover:text-white border border-blue-500/30 text-[10px] font-extrabold transition-colors">
+          <button onclick="pushBlogToFacebookPageApi('${blogId}')" title="Direct Post to Desi Hood Cars Facebook Page (Picture + Link)" class="px-2 py-1.5 rounded-lg bg-blue-600/25 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/40 text-[10px] font-extrabold transition-colors shrink-0">
+            FB Page
+          </button>
+          <button onclick="shareBlogToFacebook('${blogId}')" title="Share via Facebook Pop-up" class="px-2 py-1.5 rounded-lg bg-blue-500/15 hover:bg-blue-500 text-blue-400 hover:text-white border border-blue-500/30 text-[10px] font-extrabold transition-colors">
             FB
           </button>
           <button onclick="shareBlogPost('${blogId}')" title="Share / Copy" class="p-1.5 rounded-lg bg-slate-800 hover:bg-sky-500 text-slate-300 hover:text-slate-950 border border-slate-700 transition-colors">
@@ -4332,6 +4358,9 @@ function renderBlogs() {
         <button onclick="openBlogDetailModal('${blog.id}')" class="flex-1 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500 text-amber-400 hover:text-slate-950 border border-amber-500/30 font-bold text-xs transition-colors flex items-center justify-center space-x-1.5">
           <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
           <span>Read</span>
+        </button>
+        <button onclick="pushBlogToFacebookPageApi('${blog.id}')" title="Direct Post to Desi Hood Cars Facebook Page (Picture + Link)" class="px-2.5 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/40 text-[11px] font-extrabold transition-colors shrink-0">
+          FB Page
         </button>
         <button onclick="shareBlogToWhatsApp('${blog.id}')" title="Share on WhatsApp" class="p-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 border border-emerald-500/30 transition-colors">
           <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
@@ -6732,7 +6761,7 @@ function pickApiCarPhoto(make = '', model = '', idx = 0) {
   if (/audi|rs/.test(t)) return 'https://images.unsplash.com/photo-1603584173870-7f23fdae1b7a?auto=format&fit=crop&w=1200&q=80';
   if (/toyota|supra|camry|corolla|land cruiser/.test(t)) return 'https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?auto=format&fit=crop&w=1200&q=80';
   if (/honda|pilot|civic|accord/.test(t)) return 'https://images.unsplash.com/photo-1590362891991-f776e747a588?auto=format&fit=crop&w=1200&q=80';
-  if (/ford|mustang|bronco|f-150/.test(t)) return 'https://images.unsplash.com/photo-1558441719-74e1d1f03fce?auto=format&fit=crop&w=1200&q=80';
+  if (/ford|mustang|bronco|f-150/.test(t)) return 'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=1200&q=80';
   if (/chevrolet|corvette|camaro/.test(t)) return 'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=1200&q=80';
   if (/jaguar|f-type|lexus/.test(t)) return 'https://images.unsplash.com/photo-1520031441872-265e4ff70366?auto=format&fit=crop&w=1200&q=80';
   if (/kia|hyundai/.test(t)) return 'https://images.unsplash.com/photo-1581540222194-0def2dda95b8?auto=format&fit=crop&w=1200&q=80';
