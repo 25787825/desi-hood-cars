@@ -305,9 +305,9 @@
           <i data-lucide="briefcase" class="w-3.5 h-3.5 text-purple-400"></i>
           <span>Dealer Portal</span>
         </button>
-        <button id="nav-btn-owner-desk" onclick="openOwnerConsole()" class="hidden shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors border border-rose-500/30 items-center space-x-1.5">
-          <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-rose-400"></i>
-          <span>Admin Panel</span>
+        <button id="nav-btn-owner-desk" onclick="openOwnerConsole()" class="flex shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors border border-rose-500/30 items-center space-x-1.5">
+          <i id="nav-owner-desk-icon" data-lucide="shield" class="w-3.5 h-3.5 text-rose-400"></i>
+          <span id="nav-owner-desk-label">Admin</span>
           <span id="owner-pending-requests-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white">0</span>
         </button>
         <button id="nav-btn-showroom-owners-pk" onclick="openShowroomOwnersPKPage()" class="hidden shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 transition-colors border border-amber-500/30 items-center space-x-1.5">
@@ -2655,29 +2655,44 @@
         <div class="w-16 h-16 rounded-2xl bg-rose-500/15 border border-rose-500/40 flex items-center justify-center mx-auto mb-5">
           <i data-lucide="shield-lock" class="w-8 h-8 text-rose-400"></i>
         </div>
-        <span class="inline-block px-3 py-1 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-black uppercase tracking-widest mb-3">Hidden Admin &amp; Owner Area</span>
-        <h2 class="text-2xl sm:text-3xl font-extrabold text-white heading-font">Hidden Admin Panel</h2>
+        <span class="inline-block px-3 py-1 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-black uppercase tracking-widest mb-3">Admin &amp; Owner Portal</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-white heading-font">Admin Portal Sign In</h2>
         <p class="text-xs text-slate-400 mt-2 leading-relaxed">
-          Strictly private admin console for platform owner <strong class="text-amber-400">AHMAD RAZA</strong> to approve/reject dealers, ban fraudulent accounts, moderate vehicles, view buyers, and manage cloud sync.
+          Private control console for owner <strong class="text-amber-400">AHMAD RAZA</strong> to approve dealers, manage bans, moderate cars, view buyers, and sync Supabase.
         </p>
 
         <form id="owner-auth-form" onsubmit="handleOwnerLogin(event)" autocomplete="off" class="mt-6 space-y-4 text-left">
           <div>
-            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Admin / Owner Email *</label>
-            <input type="email" id="owner-auth-email" required autocomplete="off" placeholder="desihoodcars@gmail.com" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-rose-500">
+            <div class="flex items-center justify-between mb-1 gap-2">
+              <label class="text-xs font-semibold text-slate-300 uppercase">Admin / Owner Email *</label>
+              <button type="button" onclick="fillOwnerEmailField()" class="text-[11px] font-bold text-emerald-400 hover:text-emerald-300 hover:underline transition-colors">
+                Use desihoodcars@gmail.com
+              </button>
+            </div>
+            <input type="email" id="owner-auth-email" required autocomplete="email" placeholder="desihoodcars@gmail.com" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-rose-500">
           </div>
           <div>
             <div class="flex items-center justify-between mb-1">
               <label class="text-xs font-semibold text-slate-300 uppercase">Admin Password / Security PIN *</label>
               <button type="button" onclick="toggleOwnerRecoveryPanel(true)" class="text-[11px] font-bold text-amber-400 hover:text-amber-300 hover:underline transition-colors">
-                Forgot Password?
+                Forgot / Reset PIN?
               </button>
             </div>
-            <input type="password" id="owner-auth-pin" required autocomplete="new-password" placeholder="Enter Admin Password / PIN" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-rose-500">
+            <div class="relative">
+              <input type="password" id="owner-auth-pin" required autocomplete="current-password" placeholder="Enter Admin Password / PIN" class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-3.5 pr-11 py-2.5 text-xs text-white focus:outline-none focus:border-rose-500">
+              <button type="button" onclick="toggleAdminPasswordVisibility('owner-auth-pin', this)" title="Show / Hide PIN" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
           </div>
+          <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer select-none">
+            <input type="checkbox" id="owner-remember-me" checked class="rounded border-slate-700 bg-slate-950 text-amber-500 focus:ring-amber-500">
+            <span>Keep me signed in on this browser</span>
+          </label>
+          <div id="owner-login-feedback" class="hidden p-3 rounded-xl border text-xs font-semibold leading-relaxed"></div>
           <button type="submit" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white font-extrabold text-xs uppercase tracking-wider shadow-xl shadow-rose-500/20 flex items-center justify-center space-x-2">
             <i data-lucide="unlock" class="w-4 h-4"></i>
-            <span>Unlock Hidden Admin Panel</span>
+            <span>Sign In to Admin Portal</span>
           </button>
         </form>
 
@@ -2715,11 +2730,21 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <label class="block text-[11px] font-semibold text-slate-300 uppercase mb-1">New Password / PIN *</label>
-                  <input type="password" id="owner-recovery-new-pin" required minlength="4" autocomplete="new-password" placeholder="Min 4 chars" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                  <div class="relative">
+                    <input type="password" id="owner-recovery-new-pin" required minlength="4" autocomplete="new-password" placeholder="Min 4 chars" class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-3 pr-9 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                    <button type="button" onclick="toggleAdminPasswordVisibility('owner-recovery-new-pin', this)" title="Show / Hide PIN" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1">
+                      <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <label class="block text-[11px] font-semibold text-slate-300 uppercase mb-1">Confirm New Password *</label>
-                  <input type="password" id="owner-recovery-confirm-pin" required minlength="4" autocomplete="new-password" placeholder="Repeat password" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                  <div class="relative">
+                    <input type="password" id="owner-recovery-confirm-pin" required minlength="4" autocomplete="new-password" placeholder="Repeat password" class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-3 pr-9 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                    <button type="button" onclick="toggleAdminPasswordVisibility('owner-recovery-confirm-pin', this)" title="Show / Hide PIN" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1">
+                      <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
                 </div>
               </div>
               <div class="flex gap-2">
@@ -2914,7 +2939,13 @@
         <div id="owner-tab-cars" class="hidden space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <p class="text-xs text-slate-400">Inspect, toggle Featured / Sold status, or delete any vehicle listing across all dealerships.</p>
-            <input type="text" id="owner-cars-search" oninput="renderOwnerCarsModeration()" placeholder="Search make, model, dealer, year..." class="w-full sm:w-72 bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500">
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="refreshAdminDashboardData(true)" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 text-xs font-bold shrink-0 flex items-center space-x-1.5">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                <span>Sync Cars</span>
+              </button>
+              <input type="text" id="owner-cars-search" oninput="renderOwnerCarsModeration()" placeholder="Search make, model, dealer, year..." class="w-full sm:w-72 bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500">
+            </div>
           </div>
           <div id="owner-cars-admin-list" class="space-y-3"></div>
         </div>
@@ -4496,7 +4527,12 @@
       <form onsubmit="handleChangeOwnerPin(event)" class="space-y-4">
         <div>
           <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">New Owner PIN * (Min 4 chars)</label>
-          <input type="password" id="owner-new-pin" required minlength="4" placeholder="Enter new PIN" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-rose-500">
+          <div class="relative">
+            <input type="password" id="owner-new-pin" required minlength="4" placeholder="Enter new PIN" class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-3.5 pr-10 py-2.5 text-xs text-white focus:outline-none focus:border-rose-500">
+            <button type="button" onclick="toggleAdminPasswordVisibility('owner-new-pin', this)" title="Show / Hide PIN" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
         </div>
         <button type="submit" class="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs uppercase tracking-wider">Save New Owner PIN</button>
       </form>
@@ -4534,6 +4570,7 @@
         <a href="javascript:void(0)" onclick="switchView('buyer-account')" class="hover:text-emerald-400">Buyer Account</a>
         <a href="javascript:void(0)" onclick="switchView('become-dealer')" class="hover:text-amber-400">Become a Dealer</a>
         <a href="javascript:void(0)" onclick="setPortalRole('dealer')" class="hover:text-white">Dealer Login</a>
+        <a href="/admin" onclick="event.preventDefault(); openOwnerConsole()" class="text-rose-400 hover:underline font-semibold">Admin Portal</a>
         <a href="javascript:void(0)" onclick="switchView('contact')" class="hover:text-white">Contact Us</a>
       </div>
     </div>

@@ -541,12 +541,15 @@ async function syncFromSupabase() {
     renderDealersDirectory();
     renderSpareParts();
     renderBlogs();
-    if (typeof syncShowroomOwnersPkFromCloud === "function") {
+    if (typeof syncShowroomOwnersPkFromCloud === "function" && typeof appState !== "undefined" && appState.isOwnerAuthenticated) {
       syncShowroomOwnersPkFromCloud();
     }
     updateOwnerPendingBadge();
     updateMarketStatusBar();
     renderSupabaseStatusUI();
+    if (typeof appState !== "undefined" && appState.isOwnerAuthenticated && typeof renderOwnerConsole === "function") {
+      renderOwnerConsole();
+    }
     return true;
   } catch (err) {
     supabaseSyncState.lastMessage = `Supabase check fallback: ${err.message}`;
@@ -773,6 +776,42 @@ async function sbFetchPublicActiveCars() {
   } catch (err) {
     console.error("Supabase SELECT public active cars exception:", err);
     return { ok: false, cars: [], error: err?.message || "Failed to load vehicles." };
+  }
+}
+
+async function sbFetchAllCarsForAdmin() {
+  if (!supabaseClient) initSupabaseClient();
+  if (!supabaseClient) return { ok: false, cars: [], error: "Supabase client unavailable." };
+  try {
+    const { data, error } = await supabaseClient
+      .from("cars")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("Supabase SELECT all admin cars error:", error);
+      return { ok: false, cars: [], error: error.message };
+    }
+    return { ok: true, cars: Array.isArray(data) ? data.map(mapRowToCar) : [] };
+  } catch (err) {
+    console.error("Supabase SELECT all admin cars exception:", err);
+    return { ok: false, cars: [], error: err?.message || "Failed to load admin vehicles." };
+  }
+}
+
+async function sbDeleteDealerCars(dealerId) {
+  if (!supabaseClient) initSupabaseClient();
+  if (!supabaseClient || !dealerId) return { ok: false, error: "Missing dealer ID." };
+  try {
+    const { error } = await supabaseClient.from("cars").delete().eq("dealer_id", dealerId);
+    if (error) {
+      console.error("Supabase DELETE dealer cars error:", error);
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
+  } catch (err) {
+    console.error("Supabase DELETE dealer cars exception:", err);
+    return { ok: false, error: err?.message || "Failed to delete dealer cars." };
   }
 }
 

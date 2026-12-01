@@ -30,9 +30,11 @@ const CURRENCIES = {
 let appState = {
   cars: [],
   dealerPortalCars: [],
+  adminAllCars: [],
   dealerPortalLoadedForId: null,
   isDealerCarsLoading: false,
   isPublicCarsLoading: false,
+  isAdminCarsLoading: false,
   dealers: [],
   parts: [],
   blogs: [],
@@ -367,7 +369,8 @@ function initStorage() {
     appState.buyers = storedBuyers ? JSON.parse(storedBuyers) : [];
     appState.currentBuyerId = storedCurrentBuyer || null;
     appState.dealerRequests = storedDealerRequests ? JSON.parse(storedDealerRequests) : [];
-    appState.isOwnerAuthenticated = sessionStorage.getItem('desihood_owner_auth') === 'true';
+    appState.isOwnerAuthenticated = sessionStorage.getItem('desihood_owner_auth') === 'true'
+      || localStorage.getItem('desihood_owner_auth') === 'true';
 
     saveAllState();
     updateMarketStatusBar();
@@ -506,13 +509,13 @@ const SEO_ROUTES = {
     description: 'Reach Ahmad Raza & Desi Hood Cars support via WhatsApp, email, or direct message.'
   },
   'owner-console': {
-    path: '/#owner',
+    path: '/admin',
     noindex: true,
-    title: 'Owner Admin Panel | Desi Hood Cars',
+    title: 'Owner Admin Portal | Desi Hood Cars',
     description: 'Private owner moderation & dealer request administration console.'
   },
   'showroom-owners-pk': {
-    path: '/#showroom-owners-pk',
+    path: '/showroom-owners-pk',
     noindex: true,
     title: 'Showroom Owners Pakistan | Desi Hood Cars Admin',
     description: 'Private admin directory of Showroom Owners Pakistan.'
@@ -528,6 +531,8 @@ function resolveInitialViewFromUrl() {
   if (path === '/dealer-login') return 'dealer-portal';
   if (path === '/dealer-forgot-password' || path === '/forgot-password') return 'dealer-forgot-password';
   if (path === '/reset-password') return 'dealer-reset-password';
+  if (path === '/admin' || path === '/admin-panel' || path === '/admin-portal' || path === '/owner' || path === '/owner-console') return 'owner-console';
+  if (path === '/showroom-owners-pk') return 'showroom-owners-pk';
   for (const [viewKey, cfg] of Object.entries(SEO_ROUTES)) {
     if (!cfg.noindex && cfg.path === path) return viewKey;
   }
@@ -596,7 +601,7 @@ function switchView(viewName, options = {}) {
       } else if (v.id === 'buyer-account') {
         v.btn.className = "shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10 transition-colors border border-emerald-500/30 flex items-center space-x-1.5";
       } else if (v.id === 'owner-console') {
-        v.btn.className = (appState.isOwnerAuthenticated ? "flex " : "hidden ") + "shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors border border-rose-500/30 items-center space-x-1.5";
+        v.btn.className = "flex shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors border border-rose-500/30 items-center space-x-1.5";
       } else if (v.id === 'showroom-owners-pk') {
         v.btn.className = (appState.isOwnerAuthenticated ? "flex " : "hidden ") + "shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 transition-colors border border-amber-500/30 items-center space-x-1.5";
       } else {
@@ -616,7 +621,7 @@ function switchView(viewName, options = {}) {
   if (active && active.el) {
     active.el.classList.remove('hidden');
     if (active.btn) {
-      if ((active.id !== 'owner-console' && active.id !== 'showroom-owners-pk') || appState.isOwnerAuthenticated) {
+      if (active.id !== 'showroom-owners-pk' || appState.isOwnerAuthenticated) {
         active.btn.className = "shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors text-slate-950 bg-amber-500 border border-amber-400 shadow-md shadow-amber-500/20 flex items-center space-x-1.5";
       }
     }
@@ -639,13 +644,19 @@ function switchView(viewName, options = {}) {
   else if (viewName === 'buyer-account') renderBuyerAccountView();
   else if (viewName === 'dealer-portal') renderDealerPortal();
   else if (viewName === 'dealer-forgot-password' && typeof initForgotPasswordView === 'function') initForgotPasswordView();
-  else if (viewName === 'owner-console') renderOwnerConsole();
-  else if (viewName === 'showroom-owners-pk') renderShowroomOwnersPK();
+  else if (viewName === 'owner-console') {
+    renderOwnerConsole();
+    if (appState.isOwnerAuthenticated) refreshAdminDashboardData();
+  }
+  else if (viewName === 'showroom-owners-pk') {
+    if (typeof syncShowroomOwnersPkFromCloud === 'function') syncShowroomOwnersPkFromCloud();
+    renderShowroomOwnersPK();
+  }
 
   updateSeoMetadata(viewName);
   if (!options.skipHistory && typeof window.history?.pushState === 'function' && /^https?:$/i.test(window.location.protocol)) {
     const seoRoute = SEO_ROUTES[viewName];
-    if (seoRoute && !seoRoute.noindex) {
+    if (seoRoute && seoRoute.path && seoRoute.path.startsWith('/') && !seoRoute.path.startsWith('/#')) {
       const targetUrl = seoRoute.path + (window.location.search || '');
       if (window.location.pathname !== seoRoute.path) {
         window.history.pushState({ view: viewName }, seoRoute.title, targetUrl);
@@ -2017,6 +2028,7 @@ async function refreshDealerDashboardCars(dealerId, forceReload = false) {
 function findCarRecordById(carId) {
   return (appState.dealerPortalCars || []).find(c => c.id === carId)
     || (appState.cars || []).find(c => c.id === carId)
+    || (appState.adminAllCars || []).find(c => c.id === carId)
     || null;
 }
 
@@ -2254,10 +2266,12 @@ async function toggleCarStatus(carId) {
   car.status = nextStatus;
   if (nextStatus === 'sold') {
     car.soldDate = updatedCar.soldDate;
-    dealer.totalCarsSold = (dealer.totalCarsSold || 0) + 1;
-    dealer.totalSalesVolume = (dealer.totalSalesVolume || 0) + (car.price || 0);
-    if (dealer && dealer.id && typeof sbUpsertRecord === "function" && typeof mapDealerToRow === "function") {
-      await sbUpsertRecord("dealers", mapDealerToRow(dealer));
+    if (dealer) {
+      dealer.totalCarsSold = (dealer.totalCarsSold || 0) + 1;
+      dealer.totalSalesVolume = (dealer.totalSalesVolume || 0) + (car.price || 0);
+      if (dealer.id && typeof sbUpsertRecord === "function" && typeof mapDealerToRow === "function") {
+        await sbUpsertRecord("dealers", mapDealerToRow(dealer));
+      }
     }
     showToast("🎉 Vehicle SOLD OUT!", `Marked ${car.make} ${car.model} as SOLD OUT!`, "success");
   } else {
@@ -2267,7 +2281,8 @@ async function toggleCarStatus(carId) {
   saveAllState();
   await Promise.all([
     refreshDealerDashboardCars(car.dealerId, true),
-    refreshPublicCars()
+    refreshPublicCars(),
+    appState.isOwnerAuthenticated ? refreshAdminDashboardData(true) : Promise.resolve()
   ]);
   renderDealersDirectory();
 }
@@ -5145,8 +5160,17 @@ function getOwnerPin() {
 }
 
 function updateOwnerNavVisibility() {
+  const deskBtn = document.getElementById("nav-btn-owner-desk");
+  const deskLabel = document.getElementById("nav-owner-desk-label");
+  if (deskBtn) {
+    deskBtn.classList.remove("hidden");
+    deskBtn.classList.add("flex");
+  }
+  if (deskLabel) {
+    deskLabel.textContent = appState.isOwnerAuthenticated ? "Admin Panel" : "Admin";
+  }
+
   const navBtns = [
-    document.getElementById("nav-btn-owner-desk"),
     document.getElementById("nav-btn-showroom-owners-pk"),
     document.getElementById("nav-btn-owner-logout")
   ].filter(Boolean);
@@ -5162,10 +5186,73 @@ function updateOwnerNavVisibility() {
   });
 }
 
+function fillOwnerEmailField() {
+  const emailEl = document.getElementById("owner-auth-email");
+  const pinEl = document.getElementById("owner-auth-pin");
+  if (emailEl) {
+    emailEl.value = OWNER_EMAIL;
+  }
+  if (pinEl) {
+    pinEl.focus();
+  }
+}
+
+function toggleAdminPasswordVisibility(inputId, btnEl) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  const showing = input.type === 'text';
+  input.type = showing ? 'password' : 'text';
+  if (btnEl) {
+    btnEl.innerHTML = showing
+      ? '<i data-lucide="eye" class="w-4 h-4"></i>'
+      : '<i data-lucide="eye-off" class="w-4 h-4"></i>';
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+}
+
+function setOwnerLoginFeedback(type, message) {
+  const box = document.getElementById("owner-login-feedback");
+  if (!box) return;
+  if (!message) {
+    box.className = "hidden p-3 rounded-xl border text-xs font-semibold leading-relaxed";
+    box.textContent = "";
+    return;
+  }
+  const cls = type === 'success'
+    ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
+    : 'bg-rose-950/70 border-rose-500/50 text-rose-200';
+  box.className = `p-3 rounded-xl border text-xs font-semibold leading-relaxed ${cls}`;
+  box.textContent = message;
+}
+
+async function refreshAdminDashboardData(force = false) {
+  if (!appState.isOwnerAuthenticated) return;
+  if (appState.isAdminCarsLoading && !force) return;
+  appState.isAdminCarsLoading = true;
+  try {
+    if (typeof syncFromSupabase === "function") {
+      await syncFromSupabase();
+    }
+    if (typeof sbFetchAllCarsForAdmin === "function") {
+      const res = await sbFetchAllCarsForAdmin();
+      if (res.ok) {
+        appState.adminAllCars = res.cars || [];
+      }
+    }
+    if (typeof syncShowroomOwnersPkFromCloud === "function") {
+      syncShowroomOwnersPkFromCloud();
+    }
+  } finally {
+    appState.isAdminCarsLoading = false;
+    if (appState.isOwnerAuthenticated) renderOwnerConsole();
+  }
+}
+
 function checkPrivateOwnerRoute() {
+  const path = (window.location.pathname || '/').replace(/\/+$/, '').toLowerCase() || '/';
   const hash = (window.location.hash || '').toLowerCase();
   const params = new URLSearchParams(window.location.search || '');
-  if (hash === '#owner' || hash === '#admin' || params.get('owner') === '1' || params.get('admin') === '1') {
+  if (hash === '#owner' || hash === '#admin' || params.get('owner') === '1' || params.get('admin') === '1' || path === '/admin' || path === '/admin-panel' || path === '/admin-portal' || path === '/owner') {
     openOwnerConsole();
   }
 }
@@ -5175,7 +5262,7 @@ function updateOwnerPendingBadge() {
   const badge = document.getElementById("owner-pending-requests-badge");
   if (badge) {
     badge.textContent = pendingCount;
-    badge.classList.toggle("hidden", pendingCount === 0);
+    badge.classList.toggle("hidden", !appState.isOwnerAuthenticated || pendingCount === 0);
   }
   const portalCount = document.getElementById("portal-owner-pending-count");
   if (portalCount) portalCount.textContent = pendingCount;
@@ -5190,6 +5277,7 @@ function requireOwnerAccess() {
 
 function openOwnerConsole() {
   toggleOwnerRecoveryPanel(false);
+  setOwnerLoginFeedback('', '');
   switchView('owner-console');
 }
 
@@ -5197,16 +5285,27 @@ function handleOwnerLogin(e) {
   e.preventDefault();
   const emailEl = document.getElementById("owner-auth-email");
   const pinEl = document.getElementById("owner-auth-pin");
+  const rememberEl = document.getElementById("owner-remember-me");
   const email = (emailEl?.value || '').trim().toLowerCase();
   const pin = (pinEl?.value || '').trim();
 
   if (email !== OWNER_EMAIL || pin !== getOwnerPin()) {
-    showToast("Access Denied", "Invalid Admin Email or Password/PIN. Only Owner AHMAD RAZA can unlock the Admin Panel.", "error");
+    const errMsg = email !== OWNER_EMAIL
+      ? `Email must be the registered Owner email (${OWNER_EMAIL}).`
+      : "Incorrect Admin Password / Security PIN. Click 'Forgot / Reset PIN?' below to reset instantly.";
+    setOwnerLoginFeedback('error', errMsg);
+    showToast("Access Denied", errMsg, "error");
     return;
   }
 
+  setOwnerLoginFeedback('', '');
   appState.isOwnerAuthenticated = true;
   sessionStorage.setItem('desihood_owner_auth', 'true');
+  if (rememberEl?.checked) {
+    localStorage.setItem('desihood_owner_auth', 'true');
+  } else {
+    localStorage.removeItem('desihood_owner_auth');
+  }
   const form = document.getElementById("owner-auth-form");
   if (form) form.reset();
   if (emailEl) emailEl.value = '';
@@ -5215,13 +5314,17 @@ function handleOwnerLogin(e) {
 
   populateDealerDropdown();
   updateOwnerNavVisibility();
+  updateOwnerPendingBadge();
+  if (typeof updateDealerPortalAuthNav === "function") updateDealerPortalAuthNav();
   renderOwnerConsole();
+  refreshAdminDashboardData(true);
   if (appState.currentView === 'dealer-portal') renderDealerPortal();
   showToast("Admin Logged In", "Welcome AHMAD RAZA! Admin Panel & Showroom Owners Pakistan unlocked.", "success");
 }
 
 function logoutAdminConsole() {
   appState.isOwnerAuthenticated = false;
+  appState.adminAllCars = [];
   sessionStorage.removeItem('desihood_owner_auth');
   localStorage.removeItem('desihood_owner_auth');
 
@@ -5232,6 +5335,7 @@ function logoutAdminConsole() {
   if (form) form.reset();
   if (emailEl) emailEl.value = '';
   if (pinEl) pinEl.value = '';
+  setOwnerLoginFeedback('', '');
   toggleOwnerRecoveryPanel(false);
 
   // Clear all admin DOM views/tables immediately for security
@@ -5239,8 +5343,8 @@ function logoutAdminConsole() {
     "pk-showroom-owners-tbody",
     "owner-requests-list",
     "owner-dealers-enforcement-list",
-    "owner-cars-moderation-list",
-    "owner-buyers-directory-list",
+    "owner-cars-admin-list",
+    "owner-buyers-admin-list",
     "owner-inquiries-admin-list",
     "owner-blogs-admin-list"
   ].forEach(id => {
@@ -5255,11 +5359,15 @@ function logoutAdminConsole() {
 
   populateDealerDropdown();
   updateOwnerNavVisibility();
+  updateOwnerPendingBadge();
+  if (typeof updateDealerPortalAuthNav === "function") updateDealerPortalAuthNav();
   renderOwnerConsole();
   if (appState.currentView === 'dealer-portal') renderDealerPortal();
 
-  if (window.location.hash.toLowerCase() === '#owner' || window.location.hash.toLowerCase() === '#admin') {
-    history.replaceState(null, '', window.location.pathname + window.location.search);
+  const lowerPath = (window.location.pathname || '').replace(/\/+$/, '').toLowerCase();
+  const lowerHash = (window.location.hash || '').toLowerCase();
+  if (lowerHash === '#owner' || lowerHash === '#admin' || lowerPath === '/admin' || lowerPath === '/showroom-owners-pk') {
+    history.replaceState(null, '', '/');
   }
   switchView('marketplace');
   showToast("Admin Logged Out", "Admin portal closed & locked. Email and Password are required to sign in again.", "info");
@@ -5290,6 +5398,10 @@ function toggleOwnerRecoveryPanel(show) {
   if (show) {
     loginForm.classList.add("hidden");
     recPanel.classList.remove("hidden");
+    const recEmailEl = document.getElementById("owner-recovery-email");
+    if (recEmailEl && !recEmailEl.value.trim()) {
+      recEmailEl.value = OWNER_EMAIL;
+    }
   } else {
     recPanel.classList.add("hidden");
     loginForm.classList.remove("hidden");
@@ -5466,8 +5578,12 @@ async function handleVerifyAdminRecoveryCode(e) {
   toggleOwnerRecoveryPanel(false);
   const emailIn = document.getElementById("owner-auth-email");
   const pinIn = document.getElementById("owner-auth-pin");
-  if (emailIn) emailIn.value = '';
-  if (pinIn) pinIn.value = '';
+  if (emailIn) emailIn.value = OWNER_EMAIL;
+  if (pinIn) {
+    pinIn.value = '';
+    pinIn.focus();
+  }
+  setOwnerLoginFeedback('success', 'New Admin PIN saved! Enter your new PIN above and click Sign In to Admin Portal.');
   showToast("Admin Password Reset!", "Your new Admin Password/PIN is saved. Sign in with your Admin Email and new Password.", "success");
 }
 
@@ -5547,6 +5663,7 @@ function renderOwnerConsole() {
   const rejected = appState.dealerRequests.filter(r => r.status === 'rejected').length;
   const activeDealers = appState.dealers.filter(d => !d.banned).length;
   const bannedDealers = appState.dealers.filter(d => d.banned).length;
+  const adminCarsPool = (appState.adminAllCars && appState.adminAllCars.length) ? appState.adminAllCars : (appState.cars || []);
 
   const elP = document.getElementById("owner-stat-pending");
   const elA = document.getElementById("owner-stat-active-dealers");
@@ -5558,7 +5675,7 @@ function renderOwnerConsole() {
   if (elP) elP.textContent = pending;
   if (elA) elA.textContent = activeDealers;
   if (elB) elB.textContent = bannedDealers;
-  if (elC) elC.textContent = (appState.cars || []).length;
+  if (elC) elC.textContent = adminCarsPool.length;
   if (elBuyers) elBuyers.textContent = (appState.buyers || []).length;
   if (elR) elR.textContent = rejected;
 
@@ -5659,7 +5776,7 @@ function renderOwnerRequestsList() {
   lucide.createIcons();
 }
 
-function approveDealerRequest(reqId) {
+async function approveDealerRequest(reqId) {
   if (!requireOwnerAccess()) return;
   const req = appState.dealerRequests.find(r => r.id === reqId);
   if (!req || req.status !== 'pending') return;
@@ -5667,45 +5784,72 @@ function approveDealerRequest(reqId) {
   req.status = 'approved';
   req.reviewedAt = new Date().toISOString();
 
-  const newDealer = {
-    id: "dealer-" + Date.now(),
-    name: req.name,
-    owner: req.owner,
-    phone: req.phone,
-    whatsapp: req.whatsapp,
-    email: req.email,
-    passwordHash: req.passwordHash || '',
-    location: req.location,
-    country: req.country || 'US',
-    address: req.address,
-    license: req.license || '',
-    avatar: req.avatar || SAMPLE_DEALER_AVATARS[0],
-    description: req.description,
-    rating: 5.0,
-    reviewsCount: 1,
-    verified: true,
-    banned: false,
-    totalCarsSold: 0,
-    totalSalesVolume: 0,
-    memberSince: new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
-  };
+  const existingDealer = appState.dealers.find(
+    d => d.email && req.email && d.email.toLowerCase() === req.email.toLowerCase()
+  );
+  const dealerRecord = existingDealer
+    ? Object.assign(existingDealer, {
+        name: req.name,
+        owner: req.owner,
+        phone: req.phone,
+        whatsapp: req.whatsapp,
+        email: req.email,
+        passwordHash: req.passwordHash || existingDealer.passwordHash || '',
+        location: req.location,
+        country: req.country || existingDealer.country || 'US',
+        address: req.address,
+        license: req.license || existingDealer.license || '',
+        avatar: req.avatar || existingDealer.avatar || SAMPLE_DEALER_AVATARS[0],
+        description: req.description,
+        verified: true,
+        banned: false
+      })
+    : {
+        id: "dealer-" + Date.now(),
+        name: req.name,
+        owner: req.owner,
+        phone: req.phone,
+        whatsapp: req.whatsapp,
+        email: req.email,
+        passwordHash: req.passwordHash || '',
+        location: req.location,
+        country: req.country || 'US',
+        address: req.address,
+        license: req.license || '',
+        avatar: req.avatar || SAMPLE_DEALER_AVATARS[0],
+        description: req.description,
+        rating: 5.0,
+        reviewsCount: 1,
+        verified: true,
+        banned: false,
+        totalCarsSold: 0,
+        totalSalesVolume: 0,
+        memberSince: new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+      };
 
-  appState.dealers.unshift(newDealer);
-  appState.activeDealerId = newDealer.id;
+  if (!existingDealer) appState.dealers.unshift(dealerRecord);
+  appState.activeDealerId = dealerRecord.id;
   saveAllState();
+
   if (typeof sbUpsertRecord === "function") {
-    if (typeof mapRequestToRow === "function") sbUpsertRecord("dealer_requests", mapRequestToRow(req));
-    if (typeof mapDealerToRow === "function") sbUpsertRecord("dealers", mapDealerToRow(newDealer));
+    if (typeof mapRequestToRow === "function") {
+      const r1 = await sbUpsertRecord("dealer_requests", mapRequestToRow(req));
+      if (!r1.ok) console.error("Approve request sync error:", r1.error);
+    }
+    if (typeof mapDealerToRow === "function") {
+      const r2 = await sbUpsertRecord("dealers", mapDealerToRow(dealerRecord));
+      if (!r2.ok) console.error("Approve dealer sync error:", r2.error);
+    }
   }
 
   populateDealerDropdown();
   renderDealersDirectory();
   renderMarketplace();
   renderOwnerConsole();
-  showToast("Dealer Approved!", `"${newDealer.name}" is now an active verified dealer on Desi Hood Cars.`, "success");
+  showToast("Dealer Approved!", `"${dealerRecord.name}" is now an active verified dealer on Desi Hood Cars.`, "success");
 }
 
-function rejectDealerRequest(reqId) {
+async function rejectDealerRequest(reqId) {
   if (!requireOwnerAccess()) return;
   const req = appState.dealerRequests.find(r => r.id === reqId);
   if (!req || req.status !== 'pending') return;
@@ -5718,7 +5862,8 @@ function rejectDealerRequest(reqId) {
   req.reviewedAt = new Date().toISOString();
   saveAllState();
   if (typeof sbUpsertRecord === "function" && typeof mapRequestToRow === "function") {
-    sbUpsertRecord("dealer_requests", mapRequestToRow(req));
+    const res = await sbUpsertRecord("dealer_requests", mapRequestToRow(req));
+    if (!res.ok) console.error("Reject request sync error:", res.error);
   }
 
   renderOwnerConsole();
@@ -5749,8 +5894,9 @@ function renderOwnerDealersEnforcement() {
     return;
   }
 
+  const carPool = (appState.adminAllCars && appState.adminAllCars.length) ? appState.adminAllCars : (appState.cars || []);
   container.innerHTML = dealers.map(d => {
-    const carCount = appState.cars.filter(c => c.dealerId === d.id).length;
+    const carCount = carPool.filter(c => c.dealerId === d.id).length;
     return `
       <div class="glass-panel p-5 rounded-2xl border ${d.banned ? 'border-rose-500/50 bg-rose-950/15' : 'border-slate-800'} flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div class="flex items-center space-x-4">
@@ -5791,7 +5937,7 @@ function renderOwnerDealersEnforcement() {
   lucide.createIcons();
 }
 
-function banDealer(dealerId) {
+async function banDealer(dealerId) {
   if (!requireOwnerAccess()) return;
   const dealer = appState.dealers.find(d => d.id === dealerId);
   if (!dealer) return;
@@ -5806,7 +5952,8 @@ function banDealer(dealerId) {
 
   saveAllState();
   if (typeof sbUpsertRecord === "function" && typeof mapDealerToRow === "function") {
-    sbUpsertRecord("dealers", mapDealerToRow(dealer));
+    const res = await sbUpsertRecord("dealers", mapDealerToRow(dealer));
+    if (!res.ok) console.error("Ban dealer Supabase error:", res.error);
   }
   populateDealerDropdown();
   renderDealersDirectory();
@@ -5816,7 +5963,7 @@ function banDealer(dealerId) {
   showToast("Dealer Banned", `"${dealer.name}" has been banned and hidden from public listings.`, "error");
 }
 
-function unbanDealer(dealerId) {
+async function unbanDealer(dealerId) {
   if (!requireOwnerAccess()) return;
   const dealer = appState.dealers.find(d => d.id === dealerId);
   if (!dealer) return;
@@ -5828,7 +5975,8 @@ function unbanDealer(dealerId) {
 
   saveAllState();
   if (typeof sbUpsertRecord === "function" && typeof mapDealerToRow === "function") {
-    sbUpsertRecord("dealers", mapDealerToRow(dealer));
+    const res = await sbUpsertRecord("dealers", mapDealerToRow(dealer));
+    if (!res.ok) console.error("Unban dealer Supabase error:", res.error);
   }
   populateDealerDropdown();
   renderDealersDirectory();
@@ -5838,7 +5986,7 @@ function unbanDealer(dealerId) {
   showToast("Dealer Restored", `"${dealer.name}" is active again.`, "success");
 }
 
-function removeDealerPermanently(dealerId) {
+async function removeDealerPermanently(dealerId) {
   if (!requireOwnerAccess()) return;
   const dealer = appState.dealers.find(d => d.id === dealerId);
   if (!dealer) return;
@@ -5849,6 +5997,7 @@ function removeDealerPermanently(dealerId) {
 
   appState.dealers = appState.dealers.filter(d => d.id !== dealerId);
   appState.cars = appState.cars.filter(c => c.dealerId !== dealerId);
+  appState.adminAllCars = (appState.adminAllCars || []).filter(c => c.dealerId !== dealerId);
 
   if (appState.activeDealerId === dealerId) {
     const nextDealer = appState.dealers.find(d => !d.banned) || appState.dealers[0];
@@ -5856,7 +6005,8 @@ function removeDealerPermanently(dealerId) {
   }
 
   saveAllState();
-  if (typeof sbDeleteRecord === "function") sbDeleteRecord("dealers", dealerId);
+  if (typeof sbDeleteDealerCars === "function") await sbDeleteDealerCars(dealerId);
+  if (typeof sbDeleteRecord === "function") await sbDeleteRecord("dealers", dealerId);
   populateDealerDropdown();
   renderDealersDirectory();
   renderMarketplace();
@@ -5889,14 +6039,15 @@ function renderOwnerCarsModeration() {
   if (!container) return;
 
   const q = (document.getElementById("owner-cars-search")?.value || '').toLowerCase().trim();
-  const list = (appState.cars || []).filter(car => {
+  const carPool = (appState.adminAllCars && appState.adminAllCars.length) ? appState.adminAllCars : (appState.cars || []);
+  const list = carPool.filter(car => {
     if (!q) return true;
     const dealer = getDealerById(car.dealerId);
     return `${car.year} ${car.make} ${car.model} ${dealer?.name || ''} ${car.country || ''}`.toLowerCase().includes(q);
   });
 
   if (list.length === 0) {
-    container.innerHTML = `<div class="p-8 rounded-2xl glass-panel border border-slate-800 text-center text-xs text-slate-400">No vehicles match your filter.</div>`;
+    container.innerHTML = `<div class="p-8 rounded-2xl glass-panel border border-slate-800 text-center text-xs text-slate-400">${appState.isAdminCarsLoading ? 'Loading vehicles from Supabase...' : 'No vehicles match your filter.'}</div>`;
     return;
   }
 
@@ -5926,33 +6077,52 @@ function renderOwnerCarsModeration() {
   }).join("");
 }
 
-function adminToggleCarFeatured(carId) {
+async function adminToggleCarFeatured(carId) {
   if (!requireOwnerAccess()) return;
-  const car = appState.cars.find(c => c.id === carId);
+  const car = findCarRecordById(carId);
   if (!car) return;
-  car.featured = !car.featured;
+  const updatedCar = { ...car, featured: !car.featured };
+  if (typeof sbInsertOrUpdateCar === "function") {
+    const res = await sbInsertOrUpdateCar(updatedCar, true);
+    if (!res.ok) {
+      console.error("Admin feature toggle error:", res.error);
+      showToast("Update Failed", `Could not update featured state: ${res.error}`, "error");
+      return;
+    }
+  }
+  car.featured = updatedCar.featured;
   saveAllState();
-  if (typeof sbUpsertRecord === "function" && typeof mapCarToRow === "function") sbUpsertRecord("cars", mapCarToRow(car));
-  renderMarketplace();
-  renderOwnerConsole();
+  await refreshAdminDashboardData(true);
+  await refreshPublicCars();
+  showToast("Updated", `${car.make} ${car.model} is now ${car.featured ? 'Featured' : 'Standard'}.`, "success");
 }
 
-function adminToggleCarStatus(carId) {
+async function adminToggleCarStatus(carId) {
   if (!requireOwnerAccess()) return;
-  toggleCarStatus(carId);
+  await toggleCarStatus(carId);
+  await refreshAdminDashboardData(true);
   renderOwnerConsole();
 }
 
-function adminDeleteCar(carId) {
+async function adminDeleteCar(carId) {
   if (!requireOwnerAccess()) return;
   if (!confirm("Delete this vehicle listing permanently from marketplace & cloud?")) return;
-  appState.cars = appState.cars.filter(c => c.id !== carId);
+  if (typeof sbDeleteRecord === "function") {
+    const res = await sbDeleteRecord("cars", carId);
+    if (!res.ok) {
+      console.error("Admin delete car error:", res.error);
+      showToast("Delete Failed", `Could not delete car from Supabase: ${res.error}`, "error");
+      return;
+    }
+  }
+  appState.cars = (appState.cars || []).filter(c => c.id !== carId);
+  appState.adminAllCars = (appState.adminAllCars || []).filter(c => c.id !== carId);
+  appState.dealerPortalCars = (appState.dealerPortalCars || []).filter(c => c.id !== carId);
   saveAllState();
-  if (typeof sbDeleteRecord === "function") sbDeleteRecord("cars", carId);
-  renderMarketplace();
+  await refreshPublicCars();
   renderDealerPortal();
   renderOwnerConsole();
-  showToast("Vehicle Removed", "Vehicle listing deleted by Admin.", "info");
+  showToast("Vehicle Removed", "Vehicle listing deleted by Admin from Supabase & site.", "info");
 }
 
 function renderOwnerBuyersDirectory() {
