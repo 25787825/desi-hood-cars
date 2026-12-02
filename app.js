@@ -3175,6 +3175,8 @@ function openListingModal(carId = null, presetOldCar = false) {
   } else {
     title.textContent = presetOldCar ? "List Old Car (KM & Working Details)" : "Create New Vehicle Listing";
     document.getElementById("form-car-id").value = "";
+    const formImgEl = document.getElementById("form-image");
+    if (formImgEl) formImgEl.value = "";
     if (presetOldCar) {
       document.getElementById("form-condition").value = "Old Car";
       document.getElementById("form-year").value = "2018";
@@ -3183,7 +3185,6 @@ function openListingModal(carId = null, presetOldCar = false) {
         syncMilesFromKm();
       }
     }
-    insertSampleImage();
   }
 
   refreshListingPhotosPreview();
@@ -3194,7 +3195,8 @@ function openListingModal(carId = null, presetOldCar = false) {
 
 function insertSampleImage() {
   const random = SAMPLE_CAR_IMAGES[Math.floor(Math.random() * SAMPLE_CAR_IMAGES.length)];
-  document.getElementById("form-image").value = random;
+  const imgEl = document.getElementById("form-image");
+  if (imgEl) imgEl.value = random;
   refreshListingPhotosPreview();
 }
 
@@ -3273,7 +3275,7 @@ async function handleListingSubmit(e) {
       notes: document.getElementById("form-working-notes")?.value.trim() || ""
     };
 
-    const mainImgInput = document.getElementById("form-image").value.trim();
+    const mainImgInput = (document.getElementById("form-image")?.value || '').trim();
     const extraRaw = (document.getElementById("form-extra-images")?.value || '').trim();
     const extraUrls = extraRaw ? extraRaw.split(/[\s,\n]+/).filter(Boolean) : [];
     const rawCombined = [...new Set([
