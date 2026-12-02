@@ -3779,7 +3779,7 @@
               + Upload Photos (Max 8)
             </label>
           </div>
-          <input type="text" id="form-extra-images" oninput="refreshListingPhotosPreview()" placeholder="Optional extra photo URLs (comma-separated, up to 8 total photos)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
+          <input type="hidden" id="form-extra-images" value="">
           <div id="form-photos-preview-strip" class="flex flex-wrap gap-2"></div>
         </div>
 
@@ -4584,13 +4584,13 @@
   <!-- Scripts -->
   <script src="vendor/supabase.min.js"></script>
   <script src="data.js"></script>
-  <script src="supabase-client.js"></script>
+  <script src="supabase-client.js?v=2"></script>
   <script src="motion3d.js"></script>
   <script src="poster-studio.js"></script>
   <script src="blogger-connect.js"></script>
-  <script src="facebook-connect.js"></script>
-  <script src="dealer-auth.js"></script>
-  <script src="app.js"></script>
+  <script src="facebook-connect.js?v=2"></script>
+  <script src="dealer-auth.js?v=2"></script>
+  <script src="app.js?v=2"></script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {
       lucide.createIcons();
