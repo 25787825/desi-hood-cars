@@ -558,6 +558,8 @@ async function syncFromSupabase() {
   }
 }
 
+const KNOWN_MISSING_COLUMNS = {};
+
 function extractMissingColumnFromPgError(err) {
   const msg = String(err?.message || '');
   const m = msg.match(/Could not find the '([^']+)' column/i)
@@ -565,15 +567,31 @@ function extractMissingColumnFromPgError(err) {
   return m ? m[1] : null;
 }
 
-async function sbWriteWithOptionalColumnRetry(runQueryFn, payload) {
-  let cleanPayload = Array.isArray(payload)
-    ? payload.map(r => ({ ...r }))
-    : { ...payload };
-  for (let attempt = 0; attempt < 4; attempt++) {
+function stripKnownMissingColumns(table, payload) {
+  const missingSet = KNOWN_MISSING_COLUMNS[table];
+  const stripRow = (row) => {
+    const copy = { ...row };
+    if (missingSet) {
+      missingSet.forEach((col) => delete copy[col]);
+    }
+    return copy;
+  };
+  return Array.isArray(payload) ? payload.map(stripRow) : stripRow(payload);
+}
+
+async function sbWriteWithOptionalColumnRetry(runQueryFn, payload, tableName = '') {
+  let cleanPayload = tableName
+    ? stripKnownMissingColumns(tableName, payload)
+    : (Array.isArray(payload) ? payload.map(r => ({ ...r })) : { ...payload });
+  for (let attempt = 0; attempt < 5; attempt++) {
     const res = await runQueryFn(cleanPayload);
     if (!res?.error) return { ok: true, data: res.data || null };
     const missingCol = extractMissingColumnFromPgError(res.error);
     if (missingCol && (res.error.code === 'PGRST204' || res.error.code === '42703' || res.status === 400)) {
+      if (tableName) {
+        if (!KNOWN_MISSING_COLUMNS[tableName]) KNOWN_MISSING_COLUMNS[tableName] = new Set();
+        KNOWN_MISSING_COLUMNS[tableName].add(missingCol);
+      }
       console.warn(`Supabase schema lacks optional column "${missingCol}", retrying without it:`, res.error.message);
       if (Array.isArray(cleanPayload)) {
         cleanPayload = cleanPayload.map(r => { const copy = { ...r }; delete copy[missingCol]; return copy; });
@@ -593,7 +611,8 @@ async function sbUpsertRecord(table, payload) {
   try {
     const result = await sbWriteWithOptionalColumnRetry(
       (body) => supabaseClient.from(table).upsert(body, { onConflict: "id" }),
-      payload
+      payload,
+      table
     );
     if (!result.ok) {
       console.error(`Supabase upsert (${table}) error:`, result.error);
@@ -624,9 +643,52 @@ async function sbDeleteRecord(table, id) {
   }
 }
 
+async function compressImageForFallback(fileOrDataUri, maxWidth = 960, quality = 0.72) {
+  return new Promise((resolve) => {
+    try {
+      const img = new Image();
+      let tempBlobUrl = '';
+      img.onload = () => {
+        try {
+          const scale = img.width > maxWidth ? (maxWidth / img.width) : 1;
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', quality);
+          resolve(dataUrl);
+        } catch {
+          resolve('');
+        } finally {
+          if (tempBlobUrl) try { URL.revokeObjectURL(tempBlobUrl); } catch {}
+        }
+      };
+      img.onerror = () => {
+        if (tempBlobUrl) try { URL.revokeObjectURL(tempBlobUrl); } catch {}
+        resolve('');
+      };
+      if (typeof File !== 'undefined' && fileOrDataUri instanceof File) {
+        tempBlobUrl = URL.createObjectURL(fileOrDataUri);
+        img.src = tempBlobUrl;
+      } else if (typeof fileOrDataUri === 'string') {
+        img.src = fileOrDataUri;
+      } else {
+        resolve('');
+      }
+    } catch {
+      resolve('');
+    }
+  });
+}
+
 async function sbUploadCarImageToStorage(fileOrDataUri, dealerId, fileNameHint = "car-photo.jpg") {
   if (!supabaseClient) initSupabaseClient();
   if (!supabaseClient || !supabaseClient.storage) {
+    const fallbackUrl = await compressImageForFallback(fileOrDataUri);
+    if (fallbackUrl) return { ok: true, publicUrl: fallbackUrl, fallbackMode: 'compressed-inline' };
     const errMsg = "Supabase Storage client is unavailable.";
     console.error(errMsg);
     return { ok: false, error: errMsg };
@@ -664,19 +726,38 @@ async function sbUploadCarImageToStorage(fileOrDataUri, dealerId, fileNameHint =
       .from("car-images")
       .upload(objectPath, blob, { contentType, upsert: true });
 
-    if (uploadErr) {
-      console.error("Supabase Storage upload error (bucket 'car-images'):", uploadErr);
-      return { ok: false, error: uploadErr.message || "Storage upload failed" };
+    if (!uploadErr) {
+      const { data: pubData } = supabaseClient.storage.from("car-images").getPublicUrl(objectPath);
+      const publicUrl = pubData?.publicUrl || "";
+      if (publicUrl && /^https?:\/\//i.test(publicUrl)) {
+        return { ok: true, publicUrl };
+      }
     }
 
-    const { data: pubData } = supabaseClient.storage.from("car-images").getPublicUrl(objectPath);
-    const publicUrl = pubData?.publicUrl || "";
-    if (!publicUrl || !/^https?:\/\//i.test(publicUrl)) {
-      return { ok: false, error: "Failed to resolve public Storage URL after upload." };
+    console.warn("Supabase Storage upload unavailable ('car-images'), attempting server upload / compressed fallback:", uploadErr?.message);
+    const compressed = await compressImageForFallback(fileOrDataUri, 1080, 0.74);
+    if (compressed) {
+      try {
+        const apiRes = await fetch('/api/upload-car-image', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dataUri: compressed, dealerId: safeDealer, fileName: safeHint })
+        });
+        const apiData = await apiRes.json().catch(() => ({}));
+        if (apiRes.ok && apiData?.ok && apiData.publicUrl) {
+          return { ok: true, publicUrl: apiData.publicUrl };
+        }
+      } catch {
+        // serverless upload unavailable, use compressed inline image below
+      }
+      return { ok: true, publicUrl: compressed, fallbackMode: 'compressed-inline' };
     }
-    return { ok: true, publicUrl };
+
+    return { ok: false, error: uploadErr?.message || "Storage upload failed" };
   } catch (err) {
     console.error("Supabase Storage upload exception:", err);
+    const compressed = await compressImageForFallback(fileOrDataUri, 960, 0.7);
+    if (compressed) return { ok: true, publicUrl: compressed, fallbackMode: 'compressed-inline' };
     return { ok: false, error: err?.message || "Storage upload failed" };
   }
 }
@@ -722,7 +803,8 @@ async function sbInsertOrUpdateCar(carData, isEdit = false) {
         }
         return supabaseClient.from("cars").insert([body]).select().single();
       },
-      rowPayload
+      rowPayload,
+      "cars"
     );
 
     if (!result.ok) {

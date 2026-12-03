@@ -1978,11 +1978,17 @@ async function handleDealerRegistration(e) {
   lucide.createIcons();
 }
 
-async function refreshPublicCars() {
-  if (appState.isPublicCarsLoading || typeof sbFetchPublicActiveCars !== "function") return;
+let __publicCarsReqToken = 0;
+let __dealerCarsReqToken = 0;
+
+async function refreshPublicCars(forceReload = false) {
+  if (typeof sbFetchPublicActiveCars !== "function") return;
+  if (appState.isPublicCarsLoading && !forceReload) return;
+  const myToken = ++__publicCarsReqToken;
   appState.isPublicCarsLoading = true;
   try {
     const res = await sbFetchPublicActiveCars();
+    if (myToken !== __publicCarsReqToken) return;
     if (!res.ok) {
       console.error("Public cars fetch from Supabase failed:", res.error);
       showToast("Database Load Error", `Could not fetch listings from Supabase: ${res.error}`, "error");
@@ -1993,15 +1999,18 @@ async function refreshPublicCars() {
     renderOldCarsSection();
     updateMarketStatusBar();
   } finally {
-    appState.isPublicCarsLoading = false;
+    if (myToken === __publicCarsReqToken) {
+      appState.isPublicCarsLoading = false;
+    }
   }
 }
 
 async function refreshDealerDashboardCars(dealerId, forceReload = false) {
   if (!dealerId || typeof sbFetchDealerCars !== "function") return;
-  if (appState.isDealerCarsLoading) return;
+  if (appState.isDealerCarsLoading && !forceReload) return;
   if (!forceReload && appState.dealerPortalLoadedForId === dealerId) return;
 
+  const myToken = ++__dealerCarsReqToken;
   appState.isDealerCarsLoading = true;
   const tbody = document.getElementById("dealer-inventory-table-body");
   if (tbody && appState.dealerPortalLoadedForId !== dealerId) {
@@ -2010,6 +2019,7 @@ async function refreshDealerDashboardCars(dealerId, forceReload = false) {
 
   try {
     const res = await sbFetchDealerCars(dealerId);
+    if (myToken !== __dealerCarsReqToken) return;
     if (!res.ok) {
       console.error("Dealer dashboard fetch from Supabase failed:", res.error);
       showToast("Dashboard Load Error", `Could not load your vehicles from Supabase: ${res.error}`, "error");
@@ -2022,7 +2032,9 @@ async function refreshDealerDashboardCars(dealerId, forceReload = false) {
     appState.dealerPortalLoadedForId = dealerId;
     renderDealerPortal();
   } finally {
-    appState.isDealerCarsLoading = false;
+    if (myToken === __dealerCarsReqToken) {
+      appState.isDealerCarsLoading = false;
+    }
   }
 }
 
@@ -3099,7 +3111,21 @@ function handleListingMultiPhotosUpload(inputEl) {
   inputEl.value = "";
 }
 
+function setListingFormError(msg = '') {
+  const errBox = document.getElementById("listing-form-error");
+  if (!errBox) return;
+  if (!msg) {
+    errBox.classList.add("hidden");
+    errBox.textContent = "";
+    return;
+  }
+  errBox.textContent = msg;
+  errBox.classList.remove("hidden");
+  errBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
 function openListingModal(carId = null, presetOldCar = false) {
+  setListingFormError('');
   if (typeof isDealerPortalAccessAllowed === "function" && !isDealerPortalAccessAllowed()) {
     switchView('dealer-portal');
     if (typeof setAuthFeedbackBox === "function") {
@@ -3233,14 +3259,60 @@ async function resolveFinalListingImageUrls(rawInputs, dealerId) {
 
 async function handleListingSubmit(e) {
   e.preventDefault();
-  const id = document.getElementById("form-car-id").value;
+  setListingFormError('');
+
+  const id = (document.getElementById("form-car-id")?.value || '').trim();
   const loggedDealerId = typeof getCurrentLoggedInDealerId === "function" ? getCurrentLoggedInDealerId() : null;
   const activeDealer = getActiveDealer();
 
   if (!loggedDealerId || !activeDealer) {
     const errMsg = "Authentication required: No logged-in dealer found. Please login first.";
     console.error(errMsg);
+    setListingFormError(errMsg);
     showToast("Please Login", errMsg, "error");
+    return;
+  }
+
+  const makeVal = (document.getElementById("form-make")?.value || '').trim();
+  const modelVal = (document.getElementById("form-model")?.value || '').trim();
+  const yearVal = parseInt(document.getElementById("form-year")?.value || '', 10);
+  const priceRaw = parseFloat(document.getElementById("form-price")?.value || '');
+  const milesField = (document.getElementById("form-mileage")?.value || '').trim();
+  const kmField = (document.getElementById("form-kilometers")?.value || '').trim();
+
+  if (!makeVal) {
+    const msg = "Please enter the car Make / Manufacturer (e.g., Toyota, BMW, Honda).";
+    setListingFormError(msg);
+    showToast("Missing Make", msg, "error");
+    document.getElementById("form-make")?.focus();
+    return;
+  }
+  if (!modelVal) {
+    const msg = "Please enter the car Model & Trim (e.g., Corolla, M5, Civic).";
+    setListingFormError(msg);
+    showToast("Missing Model", msg, "error");
+    document.getElementById("form-model")?.focus();
+    return;
+  }
+  if (isNaN(yearVal) || yearVal < 1950 || yearVal > 2028) {
+    const msg = "Please enter a valid model year between 1950 and 2028.";
+    setListingFormError(msg);
+    showToast("Invalid Year", msg, "error");
+    document.getElementById("form-year")?.focus();
+    return;
+  }
+  if (isNaN(priceRaw) || priceRaw <= 0) {
+    const msg = "Please enter a valid positive listing price.";
+    setListingFormError(msg);
+    showToast("Invalid Price", msg, "error");
+    document.getElementById("form-price")?.focus();
+    return;
+  }
+  if (milesField === '' && kmField === '') {
+    const msg = "Please enter Mileage (Miles) or Total Kilometers Driven (enter 0 for brand new).";
+    setListingFormError(msg);
+    showToast("Missing Mileage", msg, "error");
+    document.getElementById("form-mileage")?.focus();
     return;
   }
 
@@ -3248,19 +3320,18 @@ async function handleListingSubmit(e) {
   const origBtnHtml = submitBtn ? submitBtn.innerHTML : '';
   if (submitBtn) {
     submitBtn.disabled = true;
-    submitBtn.innerHTML = '<span>Saving to Supabase...</span>';
+    submitBtn.innerHTML = '<span>Saving Listing...</span>';
   }
 
   try {
-    const inputPrice = parseFloat(document.getElementById("form-price").value);
     const inputCurrency = document.getElementById("form-currency") ? document.getElementById("form-currency").value : 'USD';
     const rate = CURRENCIES[inputCurrency]?.rate || 1.0;
-    const baseUsdPrice = Math.round(inputPrice / rate);
+    const baseUsdPrice = Math.max(1, Math.round(priceRaw / rate));
 
-    const kmRaw = parseInt(document.getElementById("form-kilometers")?.value || 0);
-    const milesRaw = parseInt(document.getElementById("form-mileage")?.value || 0);
-    const kilometers = kmRaw > 0 ? kmRaw : Math.round(milesRaw * 1.60934);
-    const mileage = milesRaw > 0 ? milesRaw : Math.round(kilometers * 0.621371);
+    const kmNum = kmField !== '' ? Math.max(0, Math.round(parseFloat(kmField) || 0)) : 0;
+    const milesNum = milesField !== '' ? Math.max(0, Math.round(parseFloat(milesField) || 0)) : 0;
+    const kilometers = kmField !== '' ? kmNum : Math.round(milesNum * 1.60934);
+    const mileage = milesField !== '' ? milesNum : Math.round(kilometers * 0.621371);
     const condition = document.getElementById("form-condition").value;
     const color = document.getElementById("form-color")?.value || "Obsidian Black";
     const isOldCar = condition === 'Old Car' || condition === 'Used';
@@ -3286,23 +3357,26 @@ async function handleListingSubmit(e) {
 
     const resolvedImgs = await resolveFinalListingImageUrls(rawCombined, loggedDealerId);
     if (!resolvedImgs.ok) {
-      console.error("Image processing/upload error before Supabase car INSERT:", resolvedImgs.error);
-      showToast("Image Upload Failed", resolvedImgs.error, "error");
+      const msg = resolvedImgs.error || "Could not process or upload vehicle photos.";
+      console.error("Image processing/upload error before Supabase car INSERT:", msg);
+      setListingFormError(`Photo upload error: ${msg}`);
+      showToast("Image Upload Failed", msg, "error");
       return;
     }
 
     const finalImageUrls = resolvedImgs.urls.length ? resolvedImgs.urls : [SAMPLE_CAR_IMAGES[0]];
     const heroImage = finalImageUrls[0];
     const engineSpec = (document.getElementById("form-engine")?.value || '').trim() || document.getElementById("form-fuel-type").value;
+    const existingRecord = id ? findCarRecordById(id) : null;
 
     const carData = {
       id: id || "car-" + Date.now(),
       dealerId: loggedDealerId,
       country: activeDealer.country || (appState.currentCountry !== 'ALL' ? appState.currentCountry : 'US'),
       location: activeDealer.location || activeDealer.city || '',
-      make: document.getElementById("form-make").value.trim(),
-      model: document.getElementById("form-model").value.trim(),
-      year: parseInt(document.getElementById("form-year").value),
+      make: makeVal,
+      model: modelVal,
+      year: yearVal,
       price: baseUsdPrice,
       mileage: mileage,
       kilometers: kilometers,
@@ -3318,34 +3392,56 @@ async function handleListingSubmit(e) {
       imageUrl: heroImage,
       images: finalImageUrls,
       description: document.getElementById("form-description").value.trim() || "Quality inspected by certified specialists.",
-      status: "active",
+      status: existingRecord?.status === "sold" ? "sold" : "active",
       featured: true,
-      createdAt: new Date().toISOString()
+      createdAt: existingRecord?.createdAt || new Date().toISOString()
     };
 
     const ensureDealerRes = await sbEnsureDealerExistsInDb(activeDealer);
     if (!ensureDealerRes.ok) {
+      const msg = `Cannot save car because dealer record failed to sync: ${ensureDealerRes.error}`;
       console.error("Dealer record check/upsert failed before car INSERT:", ensureDealerRes.error);
-      showToast("Dealer Sync Error", `Cannot save car because dealer record failed to sync: ${ensureDealerRes.error}`, "error");
+      setListingFormError(msg);
+      showToast("Dealer Sync Error", msg, "error");
       return;
     }
 
     const dbRes = await sbInsertOrUpdateCar(carData, Boolean(id));
     if (!dbRes.ok) {
+      const msg = `Could not save vehicle to Supabase: ${dbRes.error}`;
       console.error("Supabase cars INSERT/UPDATE failed:", dbRes.error);
-      showToast("Database Save Failed", `Could not save vehicle to Supabase: ${dbRes.error}`, "error");
+      setListingFormError(msg);
+      showToast("Database Save Failed", msg, "error");
       return;
     }
 
     const savedCar = dbRes.car || carData;
     const shouldOpenPoster = document.getElementById("form-auto-poster")?.checked;
+
+    // Update visible Dealer Dashboard & Public Marketplace state immediately
+    appState.dealerPortalLoadedForId = loggedDealerId;
+    appState.dealerPortalCars = [
+      savedCar,
+      ...(appState.dealerPortalCars || []).filter(c => c.id !== savedCar.id)
+    ];
+    if (savedCar.status !== 'sold') {
+      appState.cars = [
+        savedCar,
+        ...(appState.cars || []).filter(c => c.id !== savedCar.id)
+      ];
+    }
+
     clearListingUploadedFiles();
     closeModal("modal-listing");
+    renderDealerPortal();
+    renderMarketplace();
+    renderOldCarsSection();
+    updateMarketStatusBar();
 
-    appState.dealerPortalLoadedForId = null;
+    // Also reconcile from Supabase in parallel cleanly
     await Promise.all([
       refreshDealerDashboardCars(loggedDealerId, true),
-      refreshPublicCars(),
+      refreshPublicCars(true),
       appState.isOwnerAuthenticated ? refreshAdminDashboardData(true) : Promise.resolve()
     ]);
 
@@ -3364,6 +3460,11 @@ async function handleListingSubmit(e) {
     if (shouldOpenPoster && typeof openAiPosterStudio === "function") {
       setTimeout(() => openAiPosterStudio(savedCar.id), 180);
     }
+  } catch (err) {
+    const msg = err?.message || "Unexpected error while saving car listing.";
+    console.error("handleListingSubmit exception:", err);
+    setListingFormError(msg);
+    showToast("Save Error", msg, "error");
   } finally {
     if (submitBtn) {
       submitBtn.disabled = false;
