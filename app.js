@@ -5962,22 +5962,25 @@ async function approveDealerRequest(reqId) {
   if (!existingDealer) appState.dealers.unshift(dealerRecord);
   appState.activeDealerId = dealerRecord.id;
   saveAllState();
-
-  if (typeof sbUpsertRecord === "function") {
-    if (typeof mapRequestToRow === "function") {
-      const r1 = await sbUpsertRecord("dealer_requests", mapRequestToRow(req));
-      if (!r1.ok) console.error("Approve request sync error:", r1.error);
-    }
-    if (typeof mapDealerToRow === "function") {
-      const r2 = await sbUpsertRecord("dealers", mapDealerToRow(dealerRecord));
-      if (!r2.ok) console.error("Approve dealer sync error:", r2.error);
-    }
-  }
-
   populateDealerDropdown();
   renderDealersDirectory();
   renderMarketplace();
   renderOwnerConsole();
+
+  if (typeof sbUpsertRecord === "function") {
+    const ops = [];
+    if (typeof mapDealerToRow === "function") {
+      ops.push(sbUpsertRecord("dealers", mapDealerToRow(dealerRecord)));
+    }
+    if (typeof mapRequestToRow === "function") {
+      ops.push(sbUpsertRecord("dealer_requests", mapRequestToRow(req)));
+    }
+    const results = await Promise.all(ops);
+    results.forEach((r) => {
+      if (r && !r.ok) console.error("Approve sync error:", r.error);
+    });
+  }
+
   showToast("Dealer Approved!", `"${dealerRecord.name}" is now an active verified dealer on Desi Hood Cars.`, "success");
 }
 

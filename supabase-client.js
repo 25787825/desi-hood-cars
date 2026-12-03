@@ -200,6 +200,9 @@ function mapRowToCar(row) {
 }
 
 function mapRequestToRow(r) {
+  const encodedReviewNote = (r.status === "pending" && r.passwordHash && !r.reviewNote)
+    ? `__PW__:${r.passwordHash}`
+    : (String(r.reviewNote || "").startsWith("__PW__:") ? "" : (r.reviewNote || ""));
   return {
     id: r.id,
     name: r.name,
@@ -207,7 +210,6 @@ function mapRequestToRow(r) {
     phone: r.phone,
     whatsapp: r.whatsapp,
     email: r.email,
-    password_hash: r.passwordHash || "",
     country_name: r.countryName || "",
     city: r.city || "",
     location: r.location || "",
@@ -217,13 +219,16 @@ function mapRequestToRow(r) {
     avatar: r.avatar || "",
     description: r.description || "",
     status: r.status || "pending",
-    review_note: r.reviewNote || "",
+    review_note: encodedReviewNote,
     submitted_at: r.submittedAt || new Date().toISOString(),
     reviewed_at: r.reviewedAt || null
   };
 }
 
 function mapRowToRequest(row) {
+  const rawNote = String(row.review_note || "");
+  const extractedPw = rawNote.startsWith("__PW__:") ? rawNote.slice(7) : "";
+  const cleanNote = rawNote.startsWith("__PW__:") ? "" : rawNote;
   return {
     id: row.id,
     name: row.name,
@@ -231,7 +236,7 @@ function mapRowToRequest(row) {
     phone: row.phone,
     whatsapp: row.whatsapp,
     email: row.email,
-    passwordHash: row.password_hash || "",
+    passwordHash: row.password_hash || extractedPw || "",
     countryName: row.country_name || "",
     city: row.city || "",
     location: row.location || "",
@@ -241,7 +246,7 @@ function mapRowToRequest(row) {
     avatar: row.avatar || "",
     description: row.description || "",
     status: row.status || "pending",
-    reviewNote: row.review_note || "",
+    reviewNote: cleanNote,
     submittedAt: row.submitted_at,
     reviewedAt: row.reviewed_at
   };
