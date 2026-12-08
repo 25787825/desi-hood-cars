@@ -577,22 +577,26 @@ async function syncFromSupabase() {
       const cloudAuditLogs = [];
       let cloudGlobalEscrowCfg = null;
 
+      const deletedRecordIds = new Set();
+
       inqRes.data.forEach(row => {
         const t = String(row.type || "");
         if (t === "__PARTS_SELLER__") {
-          try { const obj = JSON.parse(row.message || "{}"); if (obj?.id) cloudSellers.push(obj); } catch {}
+          try { const obj = JSON.parse(row.message || "{}"); if (obj?.id && !cloudSellers.some(x => x.id === obj.id)) cloudSellers.push(obj); } catch {}
         } else if (t === "__PARTS_ORDER__") {
-          try { const obj = JSON.parse(row.message || "{}"); if (obj?.id) cloudOrders.push(obj); } catch {}
+          try { const obj = JSON.parse(row.message || "{}"); if (obj?.id && !cloudOrders.some(x => x.id === obj.id)) cloudOrders.push(obj); } catch {}
         } else if (t === "__PARTS_REPORT__") {
-          try { const obj = JSON.parse(row.message || "{}"); if (obj?.id) cloudReports.push(obj); } catch {}
+          try { const obj = JSON.parse(row.message || "{}"); if (obj?.id && !cloudReports.some(x => x.id === obj.id)) cloudReports.push(obj); } catch {}
         } else if (t === "__PARTS_REVIEW__") {
-          try { const obj = JSON.parse(row.message || "{}"); if (obj?.id) cloudReviews.push(obj); } catch {}
+          try { const obj = JSON.parse(row.message || "{}"); if (obj?.id && !cloudReviews.some(x => x.id === obj.id)) cloudReviews.push(obj); } catch {}
+        } else if (t === "__PARTS_DELETED__") {
+          try { const obj = JSON.parse(row.message || "{}"); if (obj?.id) deletedRecordIds.add(obj.id); } catch {}
         } else if (t === "__PARTS_ITEM__") {
-          try { const obj = JSON.parse(row.message || "{}"); if (obj?.id) cloudItemOverrides.push(obj); } catch {}
+          try { const obj = JSON.parse(row.message || "{}"); if (obj?.id && !cloudItemOverrides.some(x => x.id === obj.id)) cloudItemOverrides.push(obj); } catch {}
         } else if (t === "__PARTS_ITEM_DELETED__") {
           try { const obj = JSON.parse(row.message || "{}"); if (obj?.id) deletedPartIds.add(obj.id); } catch {}
         } else if (t === "__GLOBAL_ESCROW_CONFIG__") {
-          try { cloudGlobalEscrowCfg = JSON.parse(row.message || "{}"); } catch {}
+          try { if (!cloudGlobalEscrowCfg) cloudGlobalEscrowCfg = JSON.parse(row.message || "{}"); } catch {}
         } else if (t === "__GLOBAL_AUDIT_LOG__") {
           try { const obj = JSON.parse(row.message || "{}"); if (obj?.id) cloudAuditLogs.push(obj); } catch {}
         } else {
@@ -615,20 +619,23 @@ async function syncFromSupabase() {
       appState.inquiries = carInqs;
       if (typeof appState !== "undefined") {
         if (cloudSellers.length) {
-          const cloudIds = new Set(cloudSellers.map(s => s.id));
-          const seedSellers = (typeof INITIAL_PART_SELLERS !== "undefined" ? INITIAL_PART_SELLERS : []).filter(s => !cloudIds.has(s.id));
-          const localOnly = (appState.partSellers || []).filter(s => !cloudIds.has(s.id) && !seedSellers.some(sd => sd.id === s.id));
-          appState.partSellers = [...cloudSellers, ...localOnly, ...seedSellers];
+          const filteredCloud = cloudSellers.filter(s => !deletedRecordIds.has(s.id));
+          const cloudIds = new Set(filteredCloud.map(s => s.id));
+          const seedSellers = (typeof INITIAL_PART_SELLERS !== "undefined" ? INITIAL_PART_SELLERS : []).filter(s => !cloudIds.has(s.id) && !deletedRecordIds.has(s.id));
+          const localOnly = (appState.partSellers || []).filter(s => !cloudIds.has(s.id) && !seedSellers.some(sd => sd.id === s.id) && !deletedRecordIds.has(s.id));
+          appState.partSellers = [...filteredCloud, ...localOnly, ...seedSellers];
         }
-        if (cloudOrders.length) {
-          const cloudIds = new Set(cloudOrders.map(o => o.id));
-          const localOnly = (appState.partOrders || []).filter(o => !cloudIds.has(o.id));
-          appState.partOrders = [...cloudOrders, ...localOnly];
+        if (cloudOrders.length || deletedRecordIds.size) {
+          const filteredCloud = cloudOrders.filter(o => !deletedRecordIds.has(o.id));
+          const cloudIds = new Set(filteredCloud.map(o => o.id));
+          const localOnly = (appState.partOrders || []).filter(o => !cloudIds.has(o.id) && !deletedRecordIds.has(o.id));
+          appState.partOrders = [...filteredCloud, ...localOnly];
         }
         if (cloudReports.length) {
-          const cloudIds = new Set(cloudReports.map(r => r.id));
-          const localOnly = (appState.partReports || []).filter(r => !cloudIds.has(r.id));
-          appState.partReports = [...cloudReports, ...localOnly];
+          const filteredCloud = cloudReports.filter(r => !deletedRecordIds.has(r.id));
+          const cloudIds = new Set(filteredCloud.map(r => r.id));
+          const localOnly = (appState.partReports || []).filter(r => !cloudIds.has(r.id) && !deletedRecordIds.has(r.id));
+          appState.partReports = [...filteredCloud, ...localOnly];
         }
         if (cloudReviews.length) {
           const cloudIds = new Set(cloudReviews.map(r => r.id));
@@ -831,11 +838,23 @@ async function sbSavePartsMarketplaceRecord(kind, record) {
     message: JSON.stringify(record),
     status: String(record.status || record.orderStatus || "active").slice(0, 60)
   };
-  return await sbUpsertRecord("inquiries", rowPayload);
+  try {
+    const res = await fetch("/api/spare-parts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ action: "save-record", row: rowPayload })
+    });
+    if (res.ok) return await res.json().catch(() => ({ ok: true }));
+  } catch {}
+  return await sbUpsertRecord("inquiries", {
+    ...rowPayload,
+    id: `${String(record.id).slice(0, 72)}--rev-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`
+  });
 }
 
 async function sbDeletePartsMarketplaceRecord(id) {
-  return await sbDeleteRecord("inquiries", id);
+  if (!id) return { ok: false };
+  return await sbSavePartsMarketplaceRecord("DELETED", { id, deletedAt: new Date().toISOString() });
 }
 
 async function compressImageForFallback(fileOrDataUri, maxWidth = 960, quality = 0.72) {

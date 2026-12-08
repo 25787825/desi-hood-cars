@@ -209,8 +209,7 @@ function savePartsSellerSession(token, seller) {
 
 function isOfficialPartsSellerAllowed() {
   const seller = partsMarketState.currentSeller || loadPartsSellerSession();
-  if (seller && seller.status === 'approved' && seller.officialBadge) return true;
-  return Boolean(typeof appState !== 'undefined' && appState.isOwnerAuthenticated);
+  return Boolean(seller && seller.status === 'approved' && seller.officialBadge);
 }
 
 // ==========================================

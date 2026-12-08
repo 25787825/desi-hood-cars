@@ -70,7 +70,7 @@ async function sbFetch(path, options = {}) {
 
 async function loadCountryConfigOverrides() {
   try {
-    const res = await sbFetch(`inquiries?id=eq.${encodeURIComponent(CONFIG_ROW_ID)}&select=id,message`, { method: 'GET' });
+    const res = await sbFetch(`inquiries?type=eq.__GLOBAL_ESCROW_CONFIG__&order=created_at.desc&limit=1&select=id,message`, { method: 'GET' });
     if (res.ok && Array.isArray(res.data) && res.data[0]?.message) {
       return JSON.parse(res.data[0].message);
     }
@@ -79,20 +79,24 @@ async function loadCountryConfigOverrides() {
 }
 
 async function saveCountryConfigOverrides(configObj) {
+  const row = {
+    id: CONFIG_ROW_ID,
+    car_id: null,
+    dealer_id: null,
+    car_name: 'Global Escrow Config (193 Countries)',
+    customer_name: 'Admin Compliance Config',
+    customer_email: DEFAULT_ADMIN_EMAIL,
+    customer_phone: '',
+    type: '__GLOBAL_ESCROW_CONFIG__',
+    message: JSON.stringify(configObj),
+    status: 'active'
+  };
+  const first = await sbFetch('inquiries', { method: 'POST', body: JSON.stringify(row) });
+  if (first.ok) return first;
   return await sbFetch('inquiries', {
     method: 'POST',
-    body: JSON.stringify({
-      id: CONFIG_ROW_ID,
-      car_id: null,
-      dealer_id: null,
-      car_name: 'Global Escrow Config (193 Countries)',
-      customer_name: 'Admin Compliance Config',
-      customer_email: DEFAULT_ADMIN_EMAIL,
-      customer_phone: '',
-      type: '__GLOBAL_ESCROW_CONFIG__',
-      message: JSON.stringify(configObj),
-      status: 'active'
-    })
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({ ...row, id: `${CONFIG_ROW_ID}--rev-${Date.now()}` })
   });
 }
 
