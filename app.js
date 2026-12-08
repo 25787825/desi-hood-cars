@@ -43,6 +43,10 @@ let appState = {
   partOrders: [],
   partReports: [],
   partReviews: [],
+  globalAuditLogs: [],
+  globalCountryOverrides: {},
+  globalSelectedCountryIso: null,
+  globalServerCapabilities: null,
   favorites: [],
   recentlyViewed: [],
   buyers: [],
@@ -274,12 +278,32 @@ function changeCountryLocation(countryCode) {
   updateMarketStatusBar();
 }
 
-function changeGlobalCurrency(currCode) {
-  if (!CURRENCIES[currCode]) currCode = 'USD';
-  appState.currentCurrency = currCode;
-  localStorage.setItem('desihood_currency', currCode);
+function getCurrencyDescriptor(currCode) {
+  const code = String(currCode || 'USD').toUpperCase();
+  if (CURRENCIES[code]) return CURRENCIES[code];
+  if (typeof GLOBAL_193_COUNTRIES !== 'undefined') {
+    const match = GLOBAL_193_COUNTRIES.find(c => c.currency === code);
+    if (match) {
+      return {
+        symbol: `${match.symbol || code} `,
+        rate: Number(match.fxRateUsd || 1),
+        label: `${code} (${match.symbol || code})`,
+        digits: Number(match.fxRateUsd || 1) >= 20 ? 0 : 2
+      };
+    }
+  }
+  return CURRENCIES.USD;
+}
 
-  showToast("Currency Changed", `All prices converted to ${CURRENCIES[currCode].label}`, "info");
+function changeGlobalCurrency(currCode) {
+  const desc = getCurrencyDescriptor(currCode);
+  const resolvedCode = CURRENCIES[String(currCode || '').toUpperCase()] || (typeof GLOBAL_193_COUNTRIES !== 'undefined' && GLOBAL_193_COUNTRIES.some(c => c.currency === String(currCode || '').toUpperCase()))
+    ? String(currCode).toUpperCase()
+    : 'USD';
+  appState.currentCurrency = resolvedCode;
+  localStorage.setItem('desihood_currency', resolvedCode);
+
+  showToast("Currency Changed", `All prices converted to ${desc.label}`, "info");
 
   renderMarketplace();
   renderNewCarsView();
@@ -327,8 +351,9 @@ function updateMarketStatusBar() {
 
 function formatCurrency(usdAmount) {
   if (usdAmount === null || usdAmount === undefined || isNaN(usdAmount)) return '$0';
-  const cur = CURRENCIES[appState.currentCurrency] || CURRENCIES.USD;
-  const converted = Math.round(usdAmount * cur.rate);
+  const cur = getCurrencyDescriptor(appState.currentCurrency);
+  const raw = Number(usdAmount) * Number(cur.rate || 1);
+  const converted = (cur.digits === 2 && raw < 1000) ? Number(raw.toFixed(2)) : Math.round(raw);
   return `${cur.symbol}${formatNumber(converted)}`;
 }
 
@@ -359,13 +384,26 @@ function initStorage() {
     let parsedParts = storedParts ? JSON.parse(storedParts) : null;
     let parsedBlogs = storedBlogs ? JSON.parse(storedBlogs) : null;
 
+    const PARTS_CATALOG_VER = '2026-car-suv-193-v3';
+    const storedPartsVer = localStorage.getItem('dhc_parts_catalog_ver');
     const needsSync = !parsedDealers || !parsedDealers.some(d => d.country === 'PK') ||
-                      !parsedParts || !parsedParts.some(p => p.country === 'PK');
+                      !parsedParts || !parsedParts.some(p => p.country === 'PK') ||
+                      storedPartsVer !== PARTS_CATALOG_VER;
 
     appState.cars = [];
     appState.dealerPortalCars = [];
     appState.dealers = (!needsSync && parsedDealers) ? parsedDealers : [...INITIAL_DEALERS];
-    appState.parts = (!needsSync && parsedParts) ? parsedParts : [...INITIAL_PARTS];
+    if (storedPartsVer !== PARTS_CATALOG_VER || !parsedParts) {
+      const seedIds = new Set(INITIAL_PARTS.map(p => p.id));
+      const legacySeedIds = new Set(['part-5', 'part-6', 'part-7', 'part-8', 'part-9', 'part-10', 'part-11']);
+      const customParts = Array.isArray(parsedParts)
+        ? parsedParts.filter(p => p && p.id && !seedIds.has(p.id) && !legacySeedIds.has(p.id))
+        : [];
+      appState.parts = [...INITIAL_PARTS, ...customParts];
+      localStorage.setItem('dhc_parts_catalog_ver', PARTS_CATALOG_VER);
+    } else {
+      appState.parts = parsedParts;
+    }
     const defaultBlogs = typeof INITIAL_BLOGS !== 'undefined' ? INITIAL_BLOGS : [];
     if (parsedBlogs && parsedBlogs.length) {
       appState.blogs = parsedBlogs.filter(b => !String(b.id || '').startsWith('blog-news-'));

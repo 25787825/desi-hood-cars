@@ -486,9 +486,6 @@ async function seedInitialCloudDataIfEmpty() {
     if (appState.dealers?.length) {
       await sbUpsertRecord("dealers", appState.dealers.map(mapDealerToRow));
     }
-    if (appState.parts?.length) {
-      await supabaseClient.from("spare_parts").upsert(appState.parts.map(mapPartToRow), { onConflict: "id" });
-    }
     if (appState.blogs?.length) {
       await supabaseClient.from("blogs").upsert(appState.blogs.map(mapBlogToRow), { onConflict: "id" });
     }
@@ -568,18 +565,17 @@ async function syncFromSupabase() {
     if (blogsRes.data && blogsRes.data.length > 0) {
       appState.blogs = blogsRes.data.map(mapRowToBlog);
     }
-    if (partsRes.data && partsRes.data.length > 0) {
-      const cloudParts = partsRes.data.map(mapRowToPart);
-      const cloudIds = new Set(cloudParts.map(p => p.id));
-      const seedDefaults = (typeof INITIAL_PARTS !== "undefined" ? INITIAL_PARTS : []).filter(p => !cloudIds.has(p.id));
-      appState.parts = [...cloudParts, ...seedDefaults];
-    }
+    let cloudItemOverrides = [];
+    const deletedPartIds = new Set();
+
     if (inqRes.data && inqRes.data.length > 0) {
       const carInqs = [];
       const cloudSellers = [];
       const cloudOrders = [];
       const cloudReports = [];
       const cloudReviews = [];
+      const cloudAuditLogs = [];
+      let cloudGlobalEscrowCfg = null;
 
       inqRes.data.forEach(row => {
         const t = String(row.type || "");
@@ -591,6 +587,14 @@ async function syncFromSupabase() {
           try { const obj = JSON.parse(row.message || "{}"); if (obj?.id) cloudReports.push(obj); } catch {}
         } else if (t === "__PARTS_REVIEW__") {
           try { const obj = JSON.parse(row.message || "{}"); if (obj?.id) cloudReviews.push(obj); } catch {}
+        } else if (t === "__PARTS_ITEM__") {
+          try { const obj = JSON.parse(row.message || "{}"); if (obj?.id) cloudItemOverrides.push(obj); } catch {}
+        } else if (t === "__PARTS_ITEM_DELETED__") {
+          try { const obj = JSON.parse(row.message || "{}"); if (obj?.id) deletedPartIds.add(obj.id); } catch {}
+        } else if (t === "__GLOBAL_ESCROW_CONFIG__") {
+          try { cloudGlobalEscrowCfg = JSON.parse(row.message || "{}"); } catch {}
+        } else if (t === "__GLOBAL_AUDIT_LOG__") {
+          try { const obj = JSON.parse(row.message || "{}"); if (obj?.id) cloudAuditLogs.push(obj); } catch {}
         } else {
           carInqs.push({
             id: row.id,
@@ -631,6 +635,36 @@ async function syncFromSupabase() {
           const localOnly = (appState.partReviews || []).filter(r => !cloudIds.has(r.id));
           appState.partReviews = [...cloudReviews, ...localOnly];
         }
+        if (cloudAuditLogs.length) {
+          appState.globalAuditLogs = cloudAuditLogs;
+        }
+        if (cloudGlobalEscrowCfg && typeof cloudGlobalEscrowCfg === "object") {
+          appState.globalCountryOverrides = cloudGlobalEscrowCfg.overrides || {};
+        }
+      }
+    }
+
+    // Merge spare_parts table + __PARTS_ITEM__ overrides + clean INITIAL_PARTS without deleted IDs
+    {
+      const mergedMap = new Map();
+      const seedList = typeof INITIAL_PARTS !== "undefined" ? INITIAL_PARTS : [];
+      const legacyOldIds = new Set(["part-5", "part-6", "part-7", "part-8", "part-9", "part-10", "part-11"]);
+      seedList.forEach(p => { if (p?.id && !deletedPartIds.has(p.id)) mergedMap.set(p.id, p); });
+      if (Array.isArray(partsRes.data)) {
+        partsRes.data.map(mapRowToPart).forEach(p => {
+          if (!p?.id || deletedPartIds.has(p.id)) return;
+          if (legacyOldIds.has(p.id) && !p.make) return;
+          const base = mergedMap.get(p.id);
+          if (base && !p.make) {
+            mergedMap.set(p.id, { ...base, ...p, make: base.make, model: base.model, city: base.city, vehicleType: base.vehicleType, sellerId: p.sellerId || base.sellerId, sellerName: p.sellerName || base.sellerName, verifiedSeller: base.verifiedSeller, featured: base.featured });
+          } else {
+            mergedMap.set(p.id, p);
+          }
+        });
+      }
+      cloudItemOverrides.forEach(p => { if (p?.id && !deletedPartIds.has(p.id)) mergedMap.set(p.id, p); });
+      if (mergedMap.size > 0) {
+        appState.parts = Array.from(mergedMap.values());
       }
     }
     if (buyersRes.data && buyersRes.data.length > 0) {
@@ -757,11 +791,29 @@ async function sbDeleteRecord(table, id) {
 }
 
 async function sbSaveSparePart(part) {
-  return await sbUpsertRecord("spare_parts", mapPartToRow(part));
+  if (!part || !part.id) return { ok: false, error: "Invalid spare part." };
+  try {
+    const res = await fetch("/api/spare-parts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ action: "save-part", part, row: mapPartToRow(part) })
+    });
+    if (res.ok) return await res.json().catch(() => ({ ok: true }));
+  } catch {}
+  return await sbSavePartsMarketplaceRecord("ITEM", part);
 }
 
 async function sbDeleteSparePart(partId) {
-  return await sbDeleteRecord("spare_parts", partId);
+  if (!partId) return { ok: false };
+  try {
+    const res = await fetch("/api/spare-parts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ action: "delete-part", partId })
+    });
+    if (res.ok) return await res.json().catch(() => ({ ok: true }));
+  } catch {}
+  return await sbSavePartsMarketplaceRecord("ITEM_DELETED", { id: partId, deletedAt: new Date().toISOString() });
 }
 
 async function sbSavePartsMarketplaceRecord(kind, record) {

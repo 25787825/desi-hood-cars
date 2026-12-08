@@ -414,6 +414,89 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, ...evaluation });
     }
 
+    // 6. PERSIST SPARE PART (Service role write to spare_parts OR cloud fallback via inquiries)
+    if (action === 'save-part') {
+      const part = body.part;
+      const row = body.row;
+      if (!part || !part.id || !row) {
+        return res.status(400).json({ ok: false, message: 'Missing spare part payload.' });
+      }
+      const { url, key } = getSupabaseCreds();
+      const hasServiceKey = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+      if (hasServiceKey) {
+        const spRes = await fetch(`${url}/rest/v1/spare_parts`, {
+          method: 'POST',
+          headers: {
+            apikey: key,
+            Authorization: `Bearer ${key}`,
+            'Content-Type': 'application/json',
+            Prefer: 'resolution=merge-duplicates,return=representation'
+          },
+          body: JSON.stringify(row)
+        });
+        if (spRes.ok) {
+          return res.status(200).json({ ok: true, storage: 'spare_parts' });
+        }
+      }
+      // Persist cleanly via inquiries (__PARTS_ITEM__) when anon RLS applies on spare_parts
+      const inqRes = await fetch(`${url}/rest/v1/inquiries`, {
+        method: 'POST',
+        headers: {
+          apikey: key,
+          Authorization: `Bearer ${key}`,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates,return=representation'
+        },
+        body: JSON.stringify({
+          id: `pitem-${part.id}`,
+          car_id: null,
+          dealer_id: null,
+          car_name: String(part.name || 'Spare Part').slice(0, 140),
+          customer_name: String(part.sellerName || 'Official Parts Seller').slice(0, 120),
+          customer_email: '',
+          customer_phone: String(part.sellerPhone || '').slice(0, 60),
+          type: '__PARTS_ITEM__',
+          message: JSON.stringify(part),
+          status: String(part.moderationStatus || 'approved').slice(0, 60)
+        })
+      });
+      return res.status(inqRes.ok ? 200 : 500).json({ ok: inqRes.ok, storage: 'inquiries_item' });
+    }
+
+    if (action === 'delete-part') {
+      const partId = String(body.partId || '').trim();
+      if (!partId) return res.status(400).json({ ok: false, message: 'Missing partId.' });
+      const { url, key } = getSupabaseCreds();
+      if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+        await fetch(`${url}/rest/v1/spare_parts?id=eq.${encodeURIComponent(partId)}`, {
+          method: 'DELETE',
+          headers: { apikey: key, Authorization: `Bearer ${key}` }
+        }).catch(() => null);
+      }
+      const delMarker = await fetch(`${url}/rest/v1/inquiries`, {
+        method: 'POST',
+        headers: {
+          apikey: key,
+          Authorization: `Bearer ${key}`,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates'
+        },
+        body: JSON.stringify({
+          id: `pitem-${partId}`,
+          car_id: null,
+          dealer_id: null,
+          car_name: partId,
+          customer_name: 'Deleted Part',
+          customer_email: '',
+          customer_phone: '',
+          type: '__PARTS_ITEM_DELETED__',
+          message: JSON.stringify({ id: partId, deletedAt: new Date().toISOString() }),
+          status: 'deleted'
+        })
+      });
+      return res.status(delMarker.ok ? 200 : 500).json({ ok: delMarker.ok });
+    }
+
     return res.status(400).json({ ok: false, message: 'Unknown spare parts API action.' });
   } catch (err) {
     return res.status(500).json({ ok: false, message: err?.message || 'Spare parts server error.' });

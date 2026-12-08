@@ -24,7 +24,12 @@ let partsMarketState = {
   currentSeller: null,
   sellerToken: '',
   activeCheckoutMode: 'cart', // 'cart' | 'buy-now'
-  buyNowPartId: null
+  buyNowPartId: null,
+  selectedGlobalCountryIso: '',
+  globalCaps: null,
+  lastQuote: null,
+  adminCountrySearch: '',
+  adminCountryRegion: 'ALL'
 };
 
 // ==========================================
@@ -142,6 +147,12 @@ function initSparePartsMarketplaceState() {
   }
   loadPartsSellerSession();
   updateCartBadgeCount();
+  if (!partsMarketState.selectedGlobalCountryIso) {
+    try {
+      const savedIso = localStorage.getItem('dhc_global_country_iso');
+      if (savedIso) partsMarketState.selectedGlobalCountryIso = savedIso;
+    } catch {}
+  }
 }
 
 function persistPartsMarketplaceLocalState() {
@@ -205,6 +216,136 @@ function isOfficialPartsSellerAllowed() {
 // ==========================================
 // SPARE PARTS STORE VIEW, FILTERS & SMART SEARCH
 // ==========================================
+async function initGlobalEscrowCoverage(explicitIso = '') {
+  try {
+    const query = explicitIso ? `&country=${encodeURIComponent(explicitIso)}` : '';
+    const res = await fetch(`/api/global-escrow?action=detect-country${query}`, { headers: { Accept: 'application/json' } });
+    const data = await res.json().catch(() => null);
+    if (res.ok && data?.ok) {
+      partsMarketState.globalCaps = data.providers || null;
+      if (typeof appState !== 'undefined') appState.globalServerCapabilities = data.providers || null;
+      if (data.country?.iso2) {
+        partsMarketState.selectedGlobalCountryIso = data.country.iso2;
+        try { localStorage.setItem('dhc_global_country_iso', data.country.iso2); } catch {}
+      }
+      renderGlobalPartsMarketplaceBar();
+      renderSpareParts();
+      if (typeof renderAdminPartsHub === 'function' && appState?.isOwnerAuthenticated) renderAdminPartsHub();
+      return data;
+    }
+  } catch {}
+  renderGlobalPartsMarketplaceBar();
+  return null;
+}
+
+function getSelectedGlobalCountryProfile() {
+  const fallbackIso = partsMarketState.selectedGlobalCountryIso || (typeof appState !== 'undefined' && appState.currentCountry && appState.currentCountry !== 'ALL' ? appState.currentCountry : 'PK');
+  const base = (typeof findGlobalCountry === 'function' && findGlobalCountry(fallbackIso))
+    || (typeof GLOBAL_193_COUNTRIES !== 'undefined' && GLOBAL_193_COUNTRIES[0])
+    || { iso2: 'PK', name: 'Pakistan', region: 'Asia', currency: 'PKR', symbol: 'Rs ', fxRateUsd: 278, vatPct: 18, shippingOptions: ['DHL Express Worldwide'], paymentRails: ['Cash on Delivery'], supportedProviders: [], sanctionedBlocked: false, complianceNote: '' };
+  const overrides = (typeof appState !== 'undefined' && appState.globalCountryOverrides) || {};
+  const ov = overrides[base.iso2] || {};
+  const caps = partsMarketState.globalCaps || (typeof appState !== 'undefined' && appState.globalServerCapabilities) || {};
+  const sanctioned = Boolean(base.sanctionedBlocked || ov.forceSanctionedBlocked);
+  const adminEnabled = ov.enabled !== false;
+  const activeProviders = (!sanctioned && adminEnabled)
+    ? (base.supportedProviders || []).filter(p => Boolean(caps[p]?.configured))
+    : [];
+  return {
+    ...base,
+    vatPct: ov.vatPct !== undefined ? Number(ov.vatPct) : base.vatPct,
+    fxRateUsd: ov.fxRateUsd !== undefined ? Number(ov.fxRateUsd) : base.fxRateUsd,
+    shippingOptions: Array.isArray(ov.shippingOptions) && ov.shippingOptions.length ? ov.shippingOptions : base.shippingOptions,
+    adminEnabled,
+    sanctionedBlocked: sanctioned,
+    activeProviders,
+    onlineEscrowActive: activeProviders.length > 0,
+    codSupported: !sanctioned && adminEnabled && (base.iso2 === 'PK' || base.iso2 === 'AE' || base.iso2 === 'SA' || ov.codSupported === true)
+  };
+}
+
+function getPartProtectionSummary(part) {
+  const buyerProfile = getSelectedGlobalCountryProfile();
+  const sellerProfile = (typeof findGlobalCountry === 'function' && findGlobalCountry(part?.country || 'PK')) || buyerProfile;
+  const bothReady = buyerProfile.onlineEscrowActive && !sellerProfile.sanctionedBlocked && !buyerProfile.sanctionedBlocked;
+  if (buyerProfile.sanctionedBlocked || sellerProfile.sanctionedBlocked) {
+    return {
+      escrowActive: false,
+      label: 'Restricted Region',
+      subLabel: 'Sanctions / Legal Block',
+      badgeClass: 'text-rose-300'
+    };
+  }
+  if (bothReady) {
+    return {
+      escrowActive: true,
+      label: `Escrow Verified (${buyerProfile.activeProviders[0]})`,
+      subLabel: 'Licensed Hold + Delivery Verification',
+      badgeClass: 'text-emerald-300'
+    };
+  }
+  return {
+    escrowActive: false,
+    label: 'Direct / COD Protection',
+    subLabel: 'Escrow Pending Provider Activation',
+    badgeClass: 'text-amber-300'
+  };
+}
+
+function populateGlobalCountrySelects(selectId, selectedIso = '') {
+  const el = document.getElementById(selectId);
+  if (!el || typeof GLOBAL_193_COUNTRIES === 'undefined') return;
+  const sorted = [...GLOBAL_193_COUNTRIES].sort((a, b) => a.name.localeCompare(b.name));
+  el.innerHTML = sorted.map(c =>
+    `<option value="${partsEsc(c.iso2)}" ${c.iso2 === selectedIso ? 'selected' : ''}>${partsEsc(c.name)} (${partsEsc(c.currency)} - ${partsEsc(c.region)})</option>`
+  ).join('');
+}
+
+function handleGlobalCountryBarChange(iso2) {
+  const profile = (typeof findGlobalCountry === 'function' && findGlobalCountry(iso2)) || null;
+  if (!profile) return;
+  partsMarketState.selectedGlobalCountryIso = profile.iso2;
+  try { localStorage.setItem('dhc_global_country_iso', profile.iso2); } catch {}
+  if (typeof changeGlobalCurrency === 'function') {
+    changeGlobalCurrency(profile.currency);
+  }
+  renderGlobalPartsMarketplaceBar();
+  renderSpareParts();
+}
+
+function renderGlobalPartsMarketplaceBar() {
+  const bar = document.getElementById('parts-global-193-bar');
+  if (!bar) return;
+  const profile = getSelectedGlobalCountryProfile();
+  populateGlobalCountrySelects('parts-global-country-select', profile.iso2);
+
+  const curBadge = document.getElementById('parts-global-currency-badge');
+  const shipBadge = document.getElementById('parts-global-shipping-badge');
+  const escrowBadge = document.getElementById('parts-global-escrow-badge');
+  const noteEl = document.getElementById('parts-global-compliance-note');
+
+  if (curBadge) curBadge.textContent = `${profile.currency} (1 USD = ${profile.fxRateUsd} ${profile.currency})`;
+  if (shipBadge) shipBadge.textContent = (profile.shippingOptions || []).slice(0, 2).join(' / ');
+  if (escrowBadge) {
+    if (profile.sanctionedBlocked) {
+      escrowBadge.className = 'px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-rose-500/20 text-rose-300 border border-rose-500/40';
+      escrowBadge.textContent = 'Sanctions Restricted (Transactions Blocked)';
+    } else if (!profile.adminEnabled) {
+      escrowBadge.className = 'px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-slate-800 text-slate-300 border border-slate-700';
+      escrowBadge.textContent = 'Disabled by Admin Compliance';
+    } else if (profile.onlineEscrowActive) {
+      escrowBadge.className = 'px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      escrowBadge.textContent = `Escrow Verified (${profile.activeProviders.join(', ')})`;
+    } else {
+      escrowBadge.className = 'px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-amber-500/20 text-amber-300 border border-amber-500/40';
+      escrowBadge.textContent = 'Gateway Activation Pending (COD / Direct Order Only)';
+    }
+  }
+  if (noteEl) {
+    noteEl.textContent = `193 UN Countries Directory • Selected: ${profile.name} (${profile.iso2}) — ${profile.complianceNote}`;
+  }
+}
+
 function setPartsShowcaseMode(mode) {
   partsMarketState.showcaseMode = mode || 'all';
   ['all', 'featured', 'recent', 'sellers'].forEach(key => {
@@ -308,6 +449,11 @@ function resetSparePartsFilters() {
 function renderSpareParts() {
   initSparePartsMarketplaceState();
   populateSparePartsFilterOptions();
+  renderGlobalPartsMarketplaceBar();
+  if (!partsMarketState.globalCaps && !partsMarketState._capsRequested) {
+    partsMarketState._capsRequested = true;
+    initGlobalEscrowCoverage(partsMarketState.selectedGlobalCountryIso || '');
+  }
 
   const container = document.getElementById('spare-parts-grid');
   const sellersGrid = document.getElementById('spare-parts-sellers-grid');
@@ -458,7 +604,7 @@ function renderSpareParts() {
 
             <div class="flex items-center justify-between mt-3 pt-3 border-t border-slate-800/80">
               <div>
-                <span class="text-[10px] text-slate-500 block uppercase">Escrow Protected</span>
+                <span class="text-[10px] ${getPartProtectionSummary(part).badgeClass} block uppercase font-bold">${partsEsc(getPartProtectionSummary(part).label)}</span>
                 <span class="text-base font-black text-amber-400 font-mono">${formatCurrency(part.price)}</span>
               </div>
               <span class="text-[10px] text-slate-400 font-mono bg-slate-900 px-2 py-1 rounded border border-slate-800">
@@ -847,6 +993,169 @@ function proceedFromCartToCheckout() {
   openPartCheckoutModal(null, 'cart');
 }
 
+function getCheckoutItemsAndSeller() {
+  const itemsToOrder = [];
+  if (partsMarketState.activeCheckoutMode === 'buy-now' && partsMarketState.buyNowPartId) {
+    const part = (appState.parts || []).find(p => p.id === partsMarketState.buyNowPartId);
+    if (part) itemsToOrder.push({ part, qty: 1 });
+  } else {
+    (partsMarketState.cart || []).forEach(c => {
+      const part = (appState.parts || []).find(p => p.id === c.partId);
+      if (part) itemsToOrder.push({ part, qty: Math.max(1, Number(c.qty || 1)) });
+    });
+  }
+  const subtotalUsd = itemsToOrder.reduce((sum, x) => sum + Number(x.part.price || 0) * x.qty, 0);
+  const sellerIso = (itemsToOrder[0]?.part?.country || 'PK').toUpperCase();
+  return { itemsToOrder, subtotalUsd, sellerIso };
+}
+
+function buildLocalCheckoutQuote(buyerIso, sellerIso, subtotalUsd, shippingCarrier, paymentMode) {
+  const bProfile = (typeof findGlobalCountry === 'function' && findGlobalCountry(buyerIso)) || getSelectedGlobalCountryProfile();
+  const sProfile = (typeof findGlobalCountry === 'function' && findGlobalCountry(sellerIso)) || bProfile;
+  const overrides = (typeof appState !== 'undefined' && appState.globalCountryOverrides) || {};
+  const bOv = overrides[bProfile.iso2] || {};
+  const vatPct = bOv.vatPct !== undefined ? Number(bOv.vatPct) : Number(bProfile.vatPct || 0);
+  const fxRateUsd = bOv.fxRateUsd !== undefined ? Number(bOv.fxRateUsd) : Number(bProfile.fxRateUsd || 1);
+  const isCross = bProfile.iso2 !== sProfile.iso2;
+  const shippingFeeUsd = subtotalUsd <= 0 ? 0 : (isCross ? (String(shippingCarrier).toLowerCase().includes('dhl') ? 48 : 39) : 8.5);
+  const isOnline = paymentMode === 'stripe' || paymentMode === 'escrow_com' || paymentMode === 'paypal';
+  const gatewayFeeUsd = isOnline ? Number(((subtotalUsd + shippingFeeUsd) * (isCross ? 0.039 : 0.029) + 0.3).toFixed(2)) : 0;
+  const fxConversionFeeUsd = (isOnline && bProfile.currency !== 'USD') ? Number(((subtotalUsd + shippingFeeUsd) * 0.01).toFixed(2)) : 0;
+  const estimatedTaxVatUsd = Number(((subtotalUsd * vatPct) / 100).toFixed(2));
+  const totalUsd = Number((subtotalUsd + shippingFeeUsd + gatewayFeeUsd + fxConversionFeeUsd + estimatedTaxVatUsd).toFixed(2));
+  const totalLocal = Number((totalUsd * fxRateUsd).toFixed(2));
+  const kycAmlRequired = totalUsd >= 1500 || Boolean(bProfile.highRiskKycMandatory || sProfile.highRiskKycMandatory);
+  const sanctionedBlocked = Boolean(bProfile.sanctionedBlocked || bOv.forceSanctionedBlocked || sProfile.sanctionedBlocked);
+  return {
+    buyerCountry: bProfile,
+    sellerCountry: sProfile,
+    isCrossBorder: isCross,
+    currency: bProfile.currency,
+    fxRateUsd,
+    itemsSubtotalUsd: Number(subtotalUsd.toFixed(2)),
+    shippingFeeUsd,
+    gatewayFeeUsd,
+    fxConversionFeeUsd,
+    vatPct,
+    estimatedTaxVatUsd,
+    totalUsd,
+    totalLocal,
+    kycAmlRequired,
+    kycThresholdUsd: 1500,
+    sanctionedBlocked
+  };
+}
+
+function updateCheckoutPaymentAndShippingOptions(countryIso, preservePayment = false) {
+  const effective = getEffectiveClientCountryProfile(countryIso);
+  const shipSel = document.getElementById('checkout-shipping-carrier');
+  if (shipSel) {
+    const prev = shipSel.value;
+    const opts = effective.shippingOptions || ['DHL Express Worldwide'];
+    shipSel.innerHTML = opts.map(o => `<option value="${partsEsc(o)}" ${o === prev ? 'selected' : ''}>${partsEsc(o)}</option>`).join('');
+  }
+
+  const paySel = document.getElementById('checkout-payment-method');
+  const statusBanner = document.getElementById('checkout-provider-compliance-banner');
+  const submitBtn = document.getElementById('checkout-submit-btn');
+
+  if (paySel) {
+    const prevPay = preservePayment ? paySel.value : '';
+    const options = [];
+    if (effective.sanctionedBlocked) {
+      options.push(`<option value="blocked">Transactions Blocked — Sanctions / Legal Compliance Restriction</option>`);
+    } else {
+      if (effective.activeProviders.includes('stripe')) {
+        options.push(`<option value="stripe">Licensed Escrow Hold via Stripe Connect (Cards / Apple Pay)</option>`);
+      }
+      if (effective.activeProviders.includes('escrow_com')) {
+        options.push(`<option value="escrow_com">Licensed Multi-Party Escrow via Escrow.com</option>`);
+      }
+      if (effective.activeProviders.includes('paypal')) {
+        options.push(`<option value="paypal">Licensed Authorization Hold via PayPal Commerce</option>`);
+      }
+      if (effective.codSupported) {
+        options.push(`<option value="cod">Cash on Delivery — Verified Courier Handover (No Online Escrow Claimed)</option>`);
+      }
+      options.push(`<option value="direct_request">Direct Verified Seller Order Request / Proforma Invoice (No Online Escrow)</option>`);
+    }
+    paySel.innerHTML = options.join('');
+    if (prevPay && Array.from(paySel.options).some(o => o.value === prevPay)) {
+      paySel.value = prevPay;
+    }
+  }
+
+  if (statusBanner) {
+    if (effective.sanctionedBlocked) {
+      statusBanner.className = 'p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-[11px] text-rose-200';
+      statusBanner.innerHTML = `<strong>Compliance Block (${partsEsc(effective.name)}):</strong> ${partsEsc(effective.complianceNote)}`;
+    } else if (effective.onlineEscrowActive) {
+      statusBanner.className = 'p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/35 text-[11px] text-emerald-200';
+      statusBanner.innerHTML = `<strong>Verified Licensed Escrow (${partsEsc(effective.activeProviders.join(', '))}):</strong> Payments are processed &amp; held only via verified gateway webhook confirmation until delivery completion.`;
+    } else {
+      statusBanner.className = 'p-3 rounded-xl bg-amber-500/10 border border-amber-500/35 text-[11px] text-amber-200';
+      statusBanner.innerHTML = `<strong>Payment Gateway Pending Activation for ${partsEsc(effective.name)}:</strong> Live licensed escrow credentials are not yet activated for this jurisdiction. Desi Hood Cars does <u>not</u> simulate escrow — only Cash on Delivery (where supported) or Direct Verified Seller Order Request is available.`;
+    }
+  }
+  if (submitBtn) {
+    submitBtn.disabled = Boolean(effective.sanctionedBlocked || !effective.adminEnabled);
+  }
+}
+
+function getEffectiveClientCountryProfile(isoOrName) {
+  const prev = partsMarketState.selectedGlobalCountryIso;
+  partsMarketState.selectedGlobalCountryIso = isoOrName || prev;
+  const prof = getSelectedGlobalCountryProfile();
+  partsMarketState.selectedGlobalCountryIso = prev;
+  return prof;
+}
+
+async function recalculateCheckoutQuote() {
+  const { subtotalUsd, sellerIso } = getCheckoutItemsAndSeller();
+  const buyerIso = document.getElementById('checkout-country')?.value || partsMarketState.selectedGlobalCountryIso || 'PK';
+  const shippingCarrier = document.getElementById('checkout-shipping-carrier')?.value || '';
+  const paymentMode = document.getElementById('checkout-payment-method')?.value || 'cod';
+
+  updateCheckoutPaymentAndShippingOptions(buyerIso, true);
+  const actualPaymentMode = document.getElementById('checkout-payment-method')?.value || paymentMode;
+
+  let quote = buildLocalCheckoutQuote(buyerIso, sellerIso, subtotalUsd, shippingCarrier, actualPaymentMode);
+  try {
+    const qRes = await fetch('/api/global-escrow', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        action: 'calculate-quote',
+        itemsSubtotalUsd: subtotalUsd,
+        buyerCountry: buyerIso,
+        sellerCountry: sellerIso,
+        currency: quote.currency,
+        shippingCarrier,
+        paymentMode: actualPaymentMode
+      })
+    });
+    const qData = await qRes.json().catch(() => null);
+    if (qRes.ok && qData?.ok && qData.quote) quote = qData.quote;
+  } catch {}
+
+  partsMarketState.lastQuote = quote;
+
+  const setHtml = (id, v) => { const el = document.getElementById(id); if (el) el.innerHTML = v; };
+  setHtml('checkout-quote-breakdown', `
+    <div class="flex justify-between"><span>Items Subtotal (USD Base):</span><span class="font-mono">$${quote.itemsSubtotalUsd.toFixed(2)}</span></div>
+    <div class="flex justify-between"><span>Shipping (${partsEsc(shippingCarrier || 'Standard')}, ${quote.isCrossBorder ? 'International' : 'Domestic'}):</span><span class="font-mono">$${quote.shippingFeeUsd.toFixed(2)}</span></div>
+    <div class="flex justify-between"><span>Gateway / Processing Fee:</span><span class="font-mono">$${quote.gatewayFeeUsd.toFixed(2)}</span></div>
+    <div class="flex justify-between"><span>FX Conversion Charge (${partsEsc(quote.currency)}):</span><span class="font-mono">$${quote.fxConversionFeeUsd.toFixed(2)}</span></div>
+    <div class="flex justify-between"><span>Est. VAT / Import Duty (${quote.vatPct}%):</span><span class="font-mono">$${quote.estimatedTaxVatUsd.toFixed(2)}</span></div>
+  `);
+  setHtml('checkout-total-price', `$${quote.totalUsd.toFixed(2)} <span class="text-xs text-slate-400 font-normal">(&approx; ${partsEsc(quote.currency)} ${formatNumber(Math.round(quote.totalLocal))})</span>`);
+
+  const kycWrap = document.getElementById('checkout-kyc-wrapper');
+  const kycInput = document.getElementById('checkout-kyc-id');
+  if (kycWrap) kycWrap.classList.toggle('hidden', !quote.kycAmlRequired);
+  if (kycInput) kycInput.required = Boolean(quote.kycAmlRequired);
+}
+
 function openPartCheckoutModal(partId = null, mode = 'buy-now') {
   initSparePartsMarketplaceState();
   partsMarketState.activeCheckoutMode = partId ? 'buy-now' : mode;
@@ -878,6 +1187,9 @@ function openPartCheckoutModal(partId = null, mode = 'buy-now') {
     summaryText = `Cart Checkout: ${totalCount} item(s) — ${items.map(x => `${x.part.name} (x${x.qty})`).join(', ')}`;
   }
 
+  const buyerProfile = getSelectedGlobalCountryProfile();
+  populateGlobalCountrySelects('checkout-country', buyerProfile.iso2);
+
   const hiddenId = document.getElementById('checkout-part-id');
   const summaryEl = document.getElementById('checkout-part-summary');
   const totalEl = document.getElementById('checkout-total-price');
@@ -885,7 +1197,9 @@ function openPartCheckoutModal(partId = null, mode = 'buy-now') {
   if (summaryEl) summaryEl.textContent = summaryText;
   if (totalEl) totalEl.textContent = formatCurrency(total);
 
+  updateCheckoutPaymentAndShippingOptions(buyerProfile.iso2, false);
   openModal('modal-part-checkout');
+  recalculateCheckoutQuote();
   if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
@@ -893,17 +1207,7 @@ async function handlePartCheckoutSubmit(e) {
   e.preventDefault();
   initSparePartsMarketplaceState();
 
-  const itemsToOrder = [];
-  if (partsMarketState.activeCheckoutMode === 'buy-now' && partsMarketState.buyNowPartId) {
-    const part = (appState.parts || []).find(p => p.id === partsMarketState.buyNowPartId);
-    if (part) itemsToOrder.push({ part, qty: 1 });
-  } else {
-    (partsMarketState.cart || []).forEach(c => {
-      const part = (appState.parts || []).find(p => p.id === c.partId);
-      if (part) itemsToOrder.push({ part, qty: Math.max(1, Number(c.qty || 1)) });
-    });
-  }
-
+  const { itemsToOrder, subtotalUsd, sellerIso } = getCheckoutItemsAndSeller();
   if (!itemsToOrder.length) {
     showToast('Checkout Error', 'No valid parts selected for purchase.', 'error');
     return;
@@ -912,23 +1216,87 @@ async function handlePartCheckoutSubmit(e) {
   const customerName = document.getElementById('checkout-name').value.trim();
   const phone = document.getElementById('checkout-phone').value.trim();
   const email = document.getElementById('checkout-email').value.trim().toLowerCase();
-  const country = document.getElementById('checkout-country').value.trim();
+  const countryIso = document.getElementById('checkout-country').value.trim();
+  const countryObj = (typeof findGlobalCountry === 'function' && findGlobalCountry(countryIso)) || getSelectedGlobalCountryProfile();
   const city = document.getElementById('checkout-city').value.trim();
   const address = document.getElementById('checkout-address').value.trim();
-  const paymentMethod = document.getElementById('checkout-payment-method').value;
+  const shippingCarrier = document.getElementById('checkout-shipping-carrier')?.value || 'DHL Express Worldwide';
+  const paymentMode = document.getElementById('checkout-payment-method').value;
+  const kycDocumentId = (document.getElementById('checkout-kyc-id')?.value || '').trim();
 
-  const isCod = paymentMethod.toLowerCase().includes('cash on delivery');
-  const escrowState = isCod ? 'COD Protection Hold' : 'Held in Escrow';
-  const subtotal = itemsToOrder.reduce((sum, x) => sum + Number(x.part.price || 0) * x.qty, 0);
+  if (paymentMode === 'blocked' || countryObj.sanctionedBlocked) {
+    showToast('Compliance Block', 'Transactions are prohibited in sanctioned or disabled jurisdictions.', 'error');
+    return;
+  }
+
+  const quote = partsMarketState.lastQuote || buildLocalCheckoutQuote(countryObj.iso2, sellerIso, subtotalUsd, shippingCarrier, paymentMode);
+  if (quote.kycAmlRequired && kycDocumentId.length < 6) {
+    showToast('KYC / AML Required', `Orders of $${quote.kycThresholdUsd}+ USD require a valid Passport / National ID number.`, 'error');
+    return;
+  }
+
   const primarySellerId = itemsToOrder[0].part.sellerId || 'psel-pk-lahore';
-  const primarySellerName = itemsToOrder[0].part.sellerName || 'Official Verified Seller';
+  const sellerObj = getPartSellerById(primarySellerId);
+  const primarySellerName = itemsToOrder[0].part.sellerName || sellerObj?.businessName || 'Official Verified Seller';
   const trackingCode = 'DHC-TRK-' + Math.floor(100000 + Math.random() * 900000);
+  const orderId = 'pord-' + Date.now();
+
+  const isOnlineEscrowGateway = paymentMode === 'stripe' || paymentMode === 'escrow_com' || paymentMode === 'paypal';
+  let providerSessionId = '';
+  let providerTransactionId = '';
+  let escrowState = '';
+  let orderStatus = '';
+  let paymentStatus = '';
+  let checkoutRedirectUrl = '';
+
+  if (isOnlineEscrowGateway) {
+    const res = await fetch('/api/global-escrow', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        action: 'create-escrow-session',
+        provider: paymentMode,
+        orderId,
+        trackingCode,
+        itemsSubtotalUsd: subtotalUsd,
+        buyerCountry: countryObj.iso2,
+        sellerCountry: sellerIso,
+        currency: quote.currency,
+        shippingCarrier,
+        customerEmail: email,
+        sellerEmail: sellerObj?.email || '',
+        kycDocumentId,
+        itemSummary: itemsToOrder.map(x => `${x.part.name} x${x.qty}`).join(', '),
+        returnOrigin: window.location.origin
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.ok || !data?.checkoutUrl) {
+      showToast('Licensed Gateway Required', data?.message || 'Online escrow requires live provider credentials & webhook verification. Select Cash on Delivery or Direct Verified Order Request instead.', 'error');
+      return;
+    }
+    providerSessionId = data.providerSessionId || '';
+    providerTransactionId = data.providerTransactionId || data.providerOrderId || '';
+    checkoutRedirectUrl = data.checkoutUrl;
+    paymentStatus = 'PENDING_GATEWAY_CHECKOUT';
+    escrowState = `Awaiting ${paymentMode.toUpperCase()} Webhook Verification`;
+    orderStatus = 'Pending Gateway Authorization';
+  } else if (paymentMode === 'cod') {
+    paymentStatus = 'COD_UNPAID_ON_DELIVERY';
+    escrowState = 'COD Protection (Pay Courier Upon Inspection — No Online Escrow)';
+    orderStatus = 'Confirmed COD Dispatch Request';
+  } else {
+    paymentStatus = 'DIRECT_SELLER_REQUEST_UNPAID';
+    escrowState = 'Direct Verified Seller Request (No Online Escrow)';
+    orderStatus = 'Awaiting Seller Proforma & Payment Confirmation';
+  }
 
   const order = {
-    id: 'pord-' + Date.now(),
+    id: orderId,
     trackingCode,
     sellerId: primarySellerId,
     sellerName: primarySellerName,
+    sellerCountry: sellerIso,
     partId: itemsToOrder[0].part.id,
     partName: itemsToOrder.length === 1 ? itemsToOrder[0].part.name : `${itemsToOrder[0].part.name} + ${itemsToOrder.length - 1} more`,
     items: itemsToOrder.map(x => ({
@@ -940,28 +1308,55 @@ async function handlePartCheckoutSubmit(e) {
       unitPrice: Number(x.part.price || 0),
       image: x.part.image
     })),
-    price: subtotal,
-    subtotal,
-    currency: appState.currentCurrency || 'USD',
+    price: subtotalUsd,
+    subtotal: subtotalUsd,
+    quoteBreakdown: {
+      itemsSubtotalUsd: quote.itemsSubtotalUsd,
+      shippingFeeUsd: quote.shippingFeeUsd,
+      gatewayFeeUsd: quote.gatewayFeeUsd,
+      fxConversionFeeUsd: quote.fxConversionFeeUsd,
+      vatPct: quote.vatPct,
+      estimatedTaxVatUsd: quote.estimatedTaxVatUsd,
+      totalUsd: quote.totalUsd,
+      totalLocal: quote.totalLocal,
+      currency: quote.currency,
+      fxRateUsd: quote.fxRateUsd
+    },
+    shippingCarrier,
+    currency: quote.currency || 'USD',
     customerName,
     customerEmail: email,
     phone,
     customerPhone: phone,
-    country,
+    country: countryObj.name,
+    countryIso: countryObj.iso2,
     city,
     address,
-    paymentMethod,
+    kycAmlVerified: Boolean(quote.kycAmlRequired && kycDocumentId),
+    kycRefMasked: kycDocumentId ? `${kycDocumentId.slice(0, 4)}****` : '',
+    paymentProvider: paymentMode,
+    paymentMethod: document.getElementById('checkout-payment-method')?.selectedOptions?.[0]?.textContent || paymentMode,
+    paymentStatus,
+    providerSessionId,
+    providerTransactionId,
     escrowStatus: escrowState,
-    orderStatus: 'Confirmed & Protected in Escrow',
-    status: 'Confirmed & Protected in Escrow',
+    orderStatus,
+    status: orderStatus,
     buyerConfirmed: false,
+    auditTrail: [
+      {
+        ts: new Date().toISOString(),
+        event: isOnlineEscrowGateway ? `GATEWAY_SESSION_INITIATED (${paymentMode})` : `ORDER_REQUEST_LOGGED (${paymentMode})`,
+        actor: customerName
+      }
+    ],
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()
   };
 
   appState.partOrders.unshift(order);
 
-  // Decrement stock cleanly and persist updated spare parts + order in Supabase
+  // Decrement stock cleanly and persist updated spare parts + order + audit log
   const ops = [];
   for (const x of itemsToOrder) {
     const nextStock = Math.max(0, getPartStock(x.part) - x.qty);
@@ -974,6 +1369,26 @@ async function handlePartCheckoutSubmit(e) {
   if (typeof sbSavePartsMarketplaceRecord === 'function') {
     ops.push(sbSavePartsMarketplaceRecord('order', order));
   }
+  ops.push(
+    fetch('/api/global-escrow', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'record-audit',
+        eventType: isOnlineEscrowGateway ? 'ESCROW_CHECKOUT_INITIATED' : 'DIRECT_OR_COD_ORDER_CREATED',
+        details: {
+          orderId,
+          trackingCode,
+          buyerCountry: countryObj.iso2,
+          sellerCountry: sellerIso,
+          paymentProvider: paymentMode,
+          totalUsd: quote.totalUsd,
+          actor: customerName,
+          email
+        }
+      })
+    }).catch(() => null)
+  );
   if (partsMarketState.activeCheckoutMode === 'cart') {
     partsMarketState.cart = [];
     updateCartBadgeCount();
@@ -986,7 +1401,12 @@ async function handlePartCheckoutSubmit(e) {
   renderSpareParts();
   if (typeof renderAdminPartsHub === 'function' && appState.isOwnerAuthenticated) renderAdminPartsHub();
 
-  showToast('Order Confirmed & Escrow Protected!', `Order ${trackingCode} placed! Payment status: ${escrowState}.`, 'success');
+  if (checkoutRedirectUrl) {
+    window.location.href = checkoutRedirectUrl;
+    return;
+  }
+
+  showToast('Order Logged!', `Order ${trackingCode} created (${escrowState}).`, 'success');
   openPartOrdersModal(trackingCode);
 }
 
@@ -1020,20 +1440,25 @@ function renderPartOrdersModal() {
 
   container.innerHTML = orders.map(o => {
     const status = o.orderStatus || o.status || 'Confirmed';
+    const hasProviderTx = Boolean(o.providerTransactionId && o.paymentProvider && o.paymentProvider !== 'cod' && o.paymentProvider !== 'direct_request');
     const isCancelled = status.includes('Cancelled');
-    const isRefunded = o.escrowStatus === 'Refunded to Buyer';
-    const isReleased = o.escrowStatus === 'Released to Seller';
+    const isRefunded = String(o.escrowStatus || '').includes('Refunded');
+    const isReleased = String(o.escrowStatus || '').includes('Released') || status.includes('Delivered & Completed');
     const canCancel = !isCancelled && !isRefunded && !isReleased && !status.includes('Dispatched') && !status.includes('Delivered');
-    const canConfirmEscrow = !isCancelled && !isRefunded && !isReleased && (status.includes('Dispatched') || status.includes('Delivered'));
-    const canRequestRefund = !isCancelled && !isRefunded && o.escrowStatus !== 'Dispute Hold';
+    const canConfirmDelivery = !isCancelled && !isRefunded && !isReleased;
+    const canRequestRefund = !isCancelled && !isRefunded && !String(o.escrowStatus || '').includes('Dispute');
 
     const escrowBadgeCls = isReleased
       ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
       : isRefunded
         ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
-        : o.escrowStatus === 'Dispute Hold'
+        : String(o.escrowStatus || '').includes('Dispute')
           ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
           : 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+
+    const confirmBtnLabel = hasProviderTx
+      ? 'Confirm Delivery &amp; Trigger Provider Release'
+      : 'Confirm Parcel Received (Complete COD / Direct Order)';
 
     return `
       <div class="p-5 rounded-2xl bg-slate-950 border border-slate-800 space-y-3 text-xs">
@@ -1044,7 +1469,7 @@ function renderPartOrdersModal() {
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="px-2.5 py-0.5 rounded-full border text-[10px] font-black uppercase ${escrowBadgeCls}">
-              Escrow: ${partsEsc(o.escrowStatus || 'Held in Escrow')}
+              ${partsEsc(o.escrowStatus || 'Unpaid Direct Request')}
             </span>
             <span class="px-2.5 py-0.5 rounded-full bg-slate-800 text-white text-[10px] font-bold">
               ${partsEsc(status)}
@@ -1055,25 +1480,30 @@ function renderPartOrdersModal() {
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h5 class="text-sm font-extrabold text-white">${partsEsc(o.partName)}</h5>
-            <p class="text-slate-400">Buyer: ${partsEsc(o.customerName)} (${partsEsc(o.city)}, ${partsEsc(o.country)}) &bull; Payment: ${partsEsc(o.paymentMethod)}</p>
+            <p class="text-slate-400">Buyer: ${partsEsc(o.customerName)} (${partsEsc(o.city)}, ${partsEsc(o.country)}) &bull; Carrier: ${partsEsc(o.shippingCarrier || 'Standard Courier')}</p>
+            <p class="text-slate-400">Payment: ${partsEsc(o.paymentMethod)} ${o.providerTransactionId ? `&bull; Provider TX: <span class="font-mono text-emerald-300">${partsEsc(o.providerTransactionId)}</span>` : ''}</p>
             <p class="text-slate-400">Verified Seller: <strong class="text-sky-400">${partsEsc(o.sellerName || 'Verified Parts Partner')}</strong></p>
           </div>
           <div class="text-right font-mono font-black text-lg text-amber-400">
-            ${formatCurrency(o.subtotal || o.price || 0)}
+            $${Number(o.quoteBreakdown?.totalUsd || o.subtotal || o.price || 0).toFixed(2)}
+            ${o.quoteBreakdown?.currency && o.quoteBreakdown.currency !== 'USD' ? `<span class="block text-[10px] text-slate-400 font-normal">&approx; ${partsEsc(o.quoteBreakdown.currency)} ${formatNumber(Math.round(o.quoteBreakdown.totalLocal || 0))}</span>` : ''}
           </div>
         </div>
 
         ${o.refundReason ? `<div class="p-2.5 rounded-xl bg-rose-950/50 border border-rose-500/30 text-rose-200"><strong>Refund / Dispute Note:</strong> ${partsEsc(o.refundReason)}</div>` : ''}
 
         <div class="flex flex-wrap items-center gap-2 pt-2">
+          <button type="button" onclick="openOrderReceiptModal('${partsEsc(o.id)}')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 font-bold transition-colors">
+            View Transaction Receipt
+          </button>
           ${canCancel ? `
             <button type="button" onclick="buyerCancelPartOrder('${partsEsc(o.id)}')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-200 hover:text-white font-bold transition-colors">
               Cancel Order
             </button>
           ` : ''}
-          ${canConfirmEscrow ? `
+          ${canConfirmDelivery ? `
             <button type="button" onclick="buyerConfirmDeliveryReleaseEscrow('${partsEsc(o.id)}')" class="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold transition-colors">
-              Confirm Delivery &amp; Release Escrow Payment
+              ${confirmBtnLabel}
             </button>
           ` : ''}
           ${canRequestRefund ? `
@@ -1090,6 +1520,73 @@ function renderPartOrdersModal() {
       </div>
     `;
   }).join('');
+}
+
+function openOrderReceiptModal(orderId) {
+  const order = (appState.partOrders || []).find(o => o.id === orderId);
+  const el = document.getElementById('part-receipt-modal-content');
+  if (!order || !el) return;
+  const qb = order.quoteBreakdown || {
+    itemsSubtotalUsd: Number(order.subtotal || order.price || 0),
+    shippingFeeUsd: 0,
+    gatewayFeeUsd: 0,
+    fxConversionFeeUsd: 0,
+    vatPct: 0,
+    estimatedTaxVatUsd: 0,
+    totalUsd: Number(order.subtotal || order.price || 0),
+    currency: order.currency || 'USD',
+    fxRateUsd: 1,
+    totalLocal: Number(order.subtotal || order.price || 0)
+  };
+  el.innerHTML = `
+    <div class="space-y-4 text-xs">
+      <div class="flex justify-between items-start border-b border-slate-800 pb-3">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-sky-400">Auditable Transaction Record</span>
+          <h3 class="text-lg font-black text-white heading-font mt-0.5">${partsEsc(order.trackingCode || order.id)}</h3>
+          <p class="text-slate-400">${new Date(order.createdAt).toLocaleString()}</p>
+        </div>
+        <span class="px-2.5 py-1 rounded-full bg-slate-950 border border-slate-700 text-amber-300 font-bold">${partsEsc(order.paymentStatus || order.escrowStatus)}</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-slate-950 border border-slate-800">
+        <div>
+          <span class="text-[10px] text-slate-500 uppercase font-bold block">Buyer &amp; Destination</span>
+          <p class="text-white font-bold">${partsEsc(order.customerName)}</p>
+          <p class="text-slate-400">${partsEsc(order.customerEmail)} &bull; ${partsEsc(order.phone || order.customerPhone)}</p>
+          <p class="text-slate-400">${partsEsc(order.address)}, ${partsEsc(order.city)}, ${partsEsc(order.country)}</p>
+        </div>
+        <div>
+          <span class="text-[10px] text-slate-500 uppercase font-bold block">Verified Seller &amp; Carrier</span>
+          <p class="text-sky-300 font-bold">${partsEsc(order.sellerName)}</p>
+          <p class="text-slate-400">Carrier: ${partsEsc(order.shippingCarrier || 'Standard Courier')}</p>
+          <p class="text-slate-400">Provider TX: <span class="font-mono text-emerald-300">${partsEsc(order.providerTransactionId || order.providerSessionId || 'None (COD / Direct Seller Request)')}</span></p>
+        </div>
+      </div>
+
+      <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-1.5">
+        <div class="flex justify-between text-slate-300"><span>Items Subtotal (USD):</span><span class="font-mono">$${Number(qb.itemsSubtotalUsd).toFixed(2)}</span></div>
+        <div class="flex justify-between text-slate-300"><span>Shipping Charge:</span><span class="font-mono">$${Number(qb.shippingFeeUsd || 0).toFixed(2)}</span></div>
+        <div class="flex justify-between text-slate-300"><span>Gateway Fee:</span><span class="font-mono">$${Number(qb.gatewayFeeUsd || 0).toFixed(2)}</span></div>
+        <div class="flex justify-between text-slate-300"><span>FX Conversion Fee:</span><span class="font-mono">$${Number(qb.fxConversionFeeUsd || 0).toFixed(2)}</span></div>
+        <div class="flex justify-between text-slate-300"><span>Est. Tax / VAT (${Number(qb.vatPct || 0)}%):</span><span class="font-mono">$${Number(qb.estimatedTaxVatUsd || 0).toFixed(2)}</span></div>
+        <div class="flex justify-between pt-2 border-t border-slate-800 font-black text-amber-400 text-sm">
+          <span>Total Amount:</span>
+          <span class="font-mono">$${Number(qb.totalUsd).toFixed(2)} (${partsEsc(qb.currency)} ${formatNumber(Math.round(qb.totalLocal || qb.totalUsd))})</span>
+        </div>
+      </div>
+
+      ${Array.isArray(order.auditTrail) && order.auditTrail.length ? `
+        <div class="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-1">
+          <span class="text-[10px] text-slate-500 uppercase font-bold block mb-1">Compliance &amp; Audit Timeline</span>
+          ${order.auditTrail.map(a => `<div class="text-[11px] text-slate-300 font-mono">${partsEsc(new Date(a.ts).toLocaleString())} — ${partsEsc(a.event)} (${partsEsc(a.actor || 'System')})</div>`).join('')}
+        </div>
+      ` : ''}
+
+      <button type="button" onclick="window.print()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black uppercase tracking-wider">Print / Save Transaction Receipt</button>
+    </div>
+  `;
+  openModal('modal-part-receipt');
 }
 
 async function buyerCancelPartOrder(orderId) {
@@ -1125,10 +1622,30 @@ async function buyerCancelPartOrder(orderId) {
 async function buyerConfirmDeliveryReleaseEscrow(orderId) {
   const order = (appState.partOrders || []).find(o => o.id === orderId);
   if (!order) return;
+
+  const hasProviderTx = Boolean(order.providerTransactionId && order.paymentProvider && order.paymentProvider !== 'cod' && order.paymentProvider !== 'direct_request');
+  if (hasProviderTx) {
+    const apiRes = await fetch('/api/global-escrow', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ action: 'release-escrow', order })
+    }).then(r => r.json().catch(() => ({}))).catch(() => ({}));
+    if (!apiRes?.ok) {
+      showToast('Gateway Release Failed', apiRes?.message || 'Licensed provider capture/release failed. Cannot mark escrow released without provider proof.', 'error');
+      return;
+    }
+    order.escrowStatus = 'Released via Licensed Provider';
+    order.orderStatus = 'Delivered & Escrow Disbursed';
+  } else {
+    order.escrowStatus = order.paymentProvider === 'cod'
+      ? 'COD Handover Confirmed (No Online Escrow)'
+      : 'Direct Order Completed (No Online Escrow)';
+    order.orderStatus = 'Delivered & Completed';
+  }
+
   order.buyerConfirmed = true;
-  order.orderStatus = 'Delivered & Completed';
-  order.status = 'Delivered & Completed';
-  order.escrowStatus = 'Released to Seller';
+  order.status = order.orderStatus;
+  order.auditTrail = [...(order.auditTrail || []), { ts: new Date().toISOString(), event: 'BUYER_CONFIRMED_DELIVERY', actor: order.customerName }];
   order.updatedAt = new Date().toISOString();
 
   const seller = getPartSellerById(order.sellerId);
@@ -1137,11 +1654,16 @@ async function buyerConfirmDeliveryReleaseEscrow(orderId) {
     if (typeof sbSavePartsMarketplaceRecord === 'function') await sbSavePartsMarketplaceRecord('seller', seller);
   }
   if (typeof sbSavePartsMarketplaceRecord === 'function') await sbSavePartsMarketplaceRecord('order', order);
+  fetch('/api/global-escrow', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'record-audit', eventType: 'BUYER_DELIVERY_CONFIRMED', details: { orderId: order.id, trackingCode: order.trackingCode, actor: order.customerName } })
+  }).catch(() => null);
   persistPartsMarketplaceLocalState();
   renderPartOrdersModal();
   if (typeof renderPartsSellerPortal === 'function') renderPartsSellerPortal();
   if (typeof renderAdminPartsHub === 'function' && appState.isOwnerAuthenticated) renderAdminPartsHub();
-  showToast('Escrow Released!', 'Thank you for confirming delivery. Escrow funds have been released to the Verified Seller.', 'success');
+  showToast('Delivery Confirmed!', hasProviderTx ? 'Licensed payment provider release executed cleanly.' : 'COD / Direct delivery recorded cleanly.', 'success');
 }
 
 async function buyerRequestPartRefund(orderId) {
@@ -1756,7 +2278,7 @@ async function handlePartSubmit(e) {
     images: photos,
     description,
     warranty: '1 Year Performance & Fitment Warranty',
-    returnPolicy: '7-Day Escrow Protected Return',
+    returnPolicy: '7-Day Verified Seller Return Policy',
     moderationStatus,
     moderationReasons,
     featured: false,
@@ -1843,6 +2365,8 @@ function renderAdminPartsHub() {
       <button type="button" onclick="switchAdminPartsSubTab('sellers')" class="${btnCls('sellers')}">Seller Verification (${sellers.length})</button>
       <button type="button" onclick="switchAdminPartsSubTab('listings')" class="${btnCls('listings')}">Products &amp; Flagged (${(appState.parts || []).length})</button>
       <button type="button" onclick="switchAdminPartsSubTab('orders')" class="${btnCls('orders')}">Orders, Escrow &amp; Refunds (${orders.length})</button>
+      <button type="button" onclick="switchAdminPartsSubTab('countries')" class="${btnCls('countries')}">193 Countries &amp; Providers</button>
+      <button type="button" onclick="switchAdminPartsSubTab('analytics')" class="${btnCls('analytics')}">Global Sales &amp; Audit Logs</button>
       <button type="button" onclick="switchAdminPartsSubTab('reports')" class="${btnCls('reports')}">Fraud Reports (${(appState.partReports || []).length})</button>
     </div>
 
@@ -1910,22 +2434,132 @@ function renderAdminPartsHub() {
       </div>
     `).join('');
   } else if (sub === 'orders') {
-    panel.innerHTML = orders.length ? orders.map(o => `
+    panel.innerHTML = orders.length ? orders.map(o => {
+      const hasTx = Boolean(o.providerTransactionId && o.paymentProvider && o.paymentProvider !== 'cod' && o.paymentProvider !== 'direct_request');
+      return `
       <div class="glass-panel p-4 rounded-2xl border border-slate-800 space-y-2 text-xs">
         <div class="flex flex-wrap justify-between gap-2">
           <strong class="font-mono text-amber-400">${partsEsc(o.trackingCode || o.id)}</strong>
-          <span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-200 font-bold">${partsEsc(o.orderStatus || o.status)} &bull; Escrow: ${partsEsc(o.escrowStatus)}</span>
+          <span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-200 font-bold">${partsEsc(o.orderStatus || o.status)} &bull; ${partsEsc(o.escrowStatus)}</span>
         </div>
-        <p class="text-white font-bold">${partsEsc(o.partName)} — ${formatCurrency(o.subtotal || o.price || 0)}</p>
-        <p class="text-slate-400">Customer: ${partsEsc(o.customerName)} (${partsEsc(o.customerEmail)}) &bull; Seller: ${partsEsc(o.sellerName)}</p>
+        <p class="text-white font-bold">${partsEsc(o.partName)} — $${Number(o.quoteBreakdown?.totalUsd || o.subtotal || o.price || 0).toFixed(2)} ${o.kycAmlVerified ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[9px] uppercase">KYC Verified</span>' : ''}</p>
+        <p class="text-slate-400">Customer: ${partsEsc(o.customerName)} (${partsEsc(o.country || 'PK')}) &bull; Seller: ${partsEsc(o.sellerName)} &bull; Provider: <span class="font-mono">${partsEsc(o.paymentProvider || 'cod')}</span> ${o.providerTransactionId ? `(${partsEsc(o.providerTransactionId)})` : '(No Gateway Tx)'}</p>
         ${o.refundReason ? `<p class="text-rose-300">Dispute/Refund Reason: ${partsEsc(o.refundReason)}</p>` : ''}
         <div class="flex flex-wrap gap-2 pt-1">
-          <button type="button" onclick="adminManagePartOrder('${partsEsc(o.id)}', 'release-escrow')" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-extrabold">Release Escrow to Seller</button>
-          <button type="button" onclick="adminManagePartOrder('${partsEsc(o.id)}', 'approve-refund')" class="px-3 py-1.5 rounded-lg bg-sky-500 text-slate-950 font-extrabold">Approve Refund &amp; Restock</button>
+          <button type="button" onclick="openOrderReceiptModal('${partsEsc(o.id)}')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-sky-300 font-bold">Receipt</button>
+          ${hasTx ? `<button type="button" onclick="adminManagePartOrder('${partsEsc(o.id)}', 'release-escrow')" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-extrabold">Release Verified Provider Escrow</button>` : `<button type="button" onclick="adminManagePartOrder('${partsEsc(o.id)}', 'complete-cod')" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold">Mark COD / Direct Completed</button>`}
+          <button type="button" onclick="adminManagePartOrder('${partsEsc(o.id)}', 'approve-refund')" class="px-3 py-1.5 rounded-lg bg-sky-500 text-slate-950 font-extrabold">${hasTx ? 'Execute Provider Refund' : 'Cancel &amp; Restock Order'}</button>
           <button type="button" onclick="adminManagePartOrder('${partsEsc(o.id)}', 'mark-dispatched')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white font-bold">Mark Dispatched</button>
+          <button type="button" onclick="adminManagePartOrder('${partsEsc(o.id)}', 'delete-test-order')" class="px-3 py-1.5 rounded-lg bg-rose-600/25 text-rose-200 border border-rose-500/40 font-bold">Remove</button>
         </div>
       </div>
-    `).join('') : '<div class="p-6 rounded-2xl bg-slate-950 border border-slate-800 text-center text-xs text-slate-400">No spare parts orders placed yet.</div>';
+    `; }).join('') : '<div class="p-6 rounded-2xl bg-slate-950 border border-slate-800 text-center text-xs text-slate-400">No spare parts orders placed yet.</div>';
+  } else if (sub === 'countries') {
+    const caps = partsMarketState.globalCaps || appState.globalServerCapabilities || {};
+    const allCountries = typeof GLOBAL_193_COUNTRIES !== 'undefined' ? GLOBAL_193_COUNTRIES : [];
+    const q = (partsMarketState.adminCountrySearch || '').toLowerCase().trim();
+    const reg = partsMarketState.adminCountryRegion || 'ALL';
+    const filteredC = allCountries.filter(c => {
+      if (reg !== 'ALL' && c.region !== reg) return false;
+      if (q && !`${c.name} ${c.iso2} ${c.currency} ${c.region}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    panel.innerHTML = `
+      <div class="glass-panel p-4 rounded-2xl border border-slate-800 space-y-3 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 class="text-sm font-black text-white">Live Licensed Payment &amp; Escrow Provider Status (Vercel Environment)</h4>
+            <p class="text-[11px] text-slate-400">Country escrow badges stay disabled until merchant API keys, webhook secrets, and local compliance are active.</p>
+          </div>
+          <button type="button" onclick="initGlobalEscrowCoverage('')" class="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-extrabold">Refresh Server Status</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          ${['stripe', 'escrow_com', 'paypal'].map(pk => {
+            const pInfo = caps[pk] || { configured: false, label: pk };
+            return `
+              <div class="p-3 rounded-xl bg-slate-950 border ${pInfo.configured ? 'border-emerald-500/40' : 'border-amber-500/30'}">
+                <div class="flex items-center justify-between">
+                  <strong class="text-white uppercase">${partsEsc(pk.replace('_', '.'))}</strong>
+                  <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${pInfo.configured ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">${pInfo.configured ? 'LIVE CONFIGURED' : 'NOT CONFIGURED'}</span>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-1">${partsEsc(pInfo.label || '')}</p>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="glass-panel p-4 rounded-2xl border border-slate-800 space-y-3 text-xs">
+        <div class="flex flex-wrap gap-2 items-center justify-between">
+          <div class="font-bold text-white">193 UN Member Countries Compliance Directory (${filteredC.length} shown of ${allCountries.length})</div>
+          <div class="flex flex-wrap gap-2">
+            <input type="text" id="admin-country-search-input" value="${partsEsc(partsMarketState.adminCountrySearch || '')}" oninput="partsMarketState.adminCountrySearch=this.value; renderAdminPartsHub();" placeholder="Search country, ISO2, currency..." class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white">
+            <select onchange="partsMarketState.adminCountryRegion=this.value; renderAdminPartsHub();" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white">
+              ${['ALL', 'Asia', 'Middle East', 'Europe', 'Americas', 'Africa', 'Oceania'].map(r => `<option value="${r}" ${reg === r ? 'selected' : ''}>${r === 'ALL' ? 'All Regions' : r}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="max-h-96 overflow-y-auto space-y-2 pr-1">
+          ${filteredC.slice(0, 60).map(c => {
+            const eff = getEffectiveClientCountryProfile(c.iso2);
+            return `
+              <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <strong class="text-white">${partsEsc(eff.name)} (${partsEsc(eff.iso2)})</strong>
+                    <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-800 text-slate-300">${partsEsc(eff.currency)} @ ${eff.fxRateUsd} &bull; VAT ${eff.vatPct}%</span>
+                    <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${eff.sanctionedBlocked ? 'bg-rose-500/20 text-rose-300' : eff.onlineEscrowActive ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">${eff.sanctionedBlocked ? 'Sanctioned Block' : eff.onlineEscrowActive ? 'Escrow Active' : 'Pending Gateway Activation'}</span>
+                  </div>
+                  <p class="text-[11px] text-slate-400 mt-0.5">Carriers: ${partsEsc((eff.shippingOptions || []).join(', '))} &bull; ${partsEsc(eff.complianceNote)}</p>
+                </div>
+                <div class="flex gap-2 shrink-0">
+                  <button type="button" onclick="adminEditCountryConfig('${partsEsc(eff.iso2)}')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-white font-bold">Configure Country</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+          ${filteredC.length > 60 ? `<p class="text-[11px] text-slate-400 text-center py-2">Showing first 60 matching countries. Use search or region filter to inspect any of the 193 countries.</p>` : ''}
+        </div>
+      </div>
+    `;
+  } else if (sub === 'analytics') {
+    const byCountry = {};
+    orders.forEach(o => {
+      const k = o.country || o.countryIso || 'Unknown';
+      if (!byCountry[k]) byCountry[k] = { orders: 0, usd: 0, verifiedEscrow: 0, codOrDirect: 0 };
+      byCountry[k].orders += 1;
+      byCountry[k].usd += Number(o.quoteBreakdown?.totalUsd || o.subtotal || o.price || 0);
+      if (o.providerTransactionId) byCountry[k].verifiedEscrow += 1;
+      else byCountry[k].codOrDirect += 1;
+    });
+    const logs = appState.globalAuditLogs || [];
+    panel.innerHTML = `
+      <div class="glass-panel p-4 rounded-2xl border border-slate-800 space-y-3 text-xs">
+        <h4 class="text-sm font-black text-white">Country-Wise International Sales &amp; Settlement Report</h4>
+        ${Object.keys(byCountry).length ? `
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            ${Object.entries(byCountry).map(([cName, st]) => `
+              <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                <strong class="text-white">${partsEsc(cName)}</strong>
+                <div class="text-amber-400 font-black font-mono text-base">$${st.usd.toFixed(2)}</div>
+                <div class="text-slate-400">${st.orders} orders &bull; Verified Gateway: ${st.verifiedEscrow} &bull; COD/Direct: ${st.codOrDirect}</div>
+              </div>
+            `).join('')}
+          </div>
+        ` : '<p class="text-slate-400">No country transaction data recorded yet.</p>'}
+      </div>
+
+      <div class="glass-panel p-4 rounded-2xl border border-slate-800 space-y-2 text-xs">
+        <h4 class="text-sm font-black text-white">Immutable Payment &amp; Compliance Audit Log (${logs.length})</h4>
+        <div class="max-h-72 overflow-y-auto space-y-1.5">
+          ${logs.length ? logs.slice(0, 40).map(l => `
+            <div class="p-2.5 rounded-lg bg-slate-950 border border-slate-800 font-mono text-[11px] text-slate-300">
+              <span class="text-amber-400">${partsEsc(l.timestamp || '')}</span> &bull; <strong>${partsEsc(l.eventType)}</strong> &bull; ${partsEsc(l.trackingCode || l.iso2 || '')} &bull; ${partsEsc(l.actor || '')}
+            </div>
+          `).join('') : '<p class="text-slate-400">Audit events appear here automatically for checkout sessions, webhook signatures, compliance blocks, and Admin edits.</p>'}
+        </div>
+      </div>
+    `;
   } else if (sub === 'reports') {
     panel.innerHTML = (appState.partReports || []).length ? appState.partReports.map(r => `
       <div class="glass-panel p-4 rounded-2xl border ${r.status === 'Resolved' ? 'border-slate-800 opacity-75' : 'border-rose-500/50'} space-y-2 text-xs">
@@ -2016,22 +2650,97 @@ async function adminDeletePartListing(partId) {
   showToast('Deleted', 'Spare part listing removed.', 'info');
 }
 
+async function adminEditCountryConfig(iso2) {
+  if (typeof requireOwnerAccess === 'function' && !requireOwnerAccess()) return;
+  const eff = getEffectiveClientCountryProfile(iso2);
+  const nextVat = prompt(`Edit Tax/VAT % for ${eff.name} (${eff.iso2}):`, String(eff.vatPct || 0));
+  if (nextVat === null) return;
+  const enableCod = confirm(`Allow Cash on Delivery (COD) for ${eff.name}? Click OK = Yes, Cancel = No`);
+  const adminEmail = (typeof OWNER_EMAIL !== 'undefined' ? OWNER_EMAIL : 'desihoodcars@gmail.com');
+  const adminPin = (typeof getOwnerPin === 'function' ? getOwnerPin() : 'AHMAD2026');
+
+  const res = await fetch('/api/global-escrow', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'save-country-config',
+      adminEmail,
+      adminPin,
+      iso2: eff.iso2,
+      vatPct: Number(nextVat) || 0,
+      fxRateUsd: eff.fxRateUsd,
+      codSupported: enableCod,
+      enabled: !eff.sanctionedBlocked
+    })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) {
+    showToast('Config Save Error', data.message || 'Could not update country config.', 'error');
+    return;
+  }
+  appState.globalCountryOverrides = data.overrides || appState.globalCountryOverrides || {};
+  renderGlobalPartsMarketplaceBar();
+  renderAdminPartsHub();
+  showToast('Country Config Saved', `${eff.name} compliance, VAT (${nextVat}%), and COD rules updated in Supabase.`, 'success');
+}
+
 async function adminManagePartOrder(orderId, cmd) {
   if (typeof requireOwnerAccess === 'function' && !requireOwnerAccess()) return;
   const order = (appState.partOrders || []).find(o => o.id === orderId);
   if (!order) return;
 
+  const hasTx = Boolean(order.providerTransactionId && order.paymentProvider && order.paymentProvider !== 'cod' && order.paymentProvider !== 'direct_request');
+
+  if (cmd === 'delete-test-order') {
+    appState.partOrders = (appState.partOrders || []).filter(o => o.id !== orderId);
+    if (typeof sbDeletePartsMarketplaceRecord === 'function') await sbDeletePartsMarketplaceRecord(orderId);
+    persistPartsMarketplaceLocalState();
+    renderAdminPartsHub();
+    showToast('Order Removed', `${order.trackingCode || order.id} deleted.`, 'info');
+    return;
+  }
+
   if (cmd === 'release-escrow') {
-    order.escrowStatus = 'Released to Seller';
-    order.orderStatus = 'Completed (Escrow Released)';
+    if (!hasTx) {
+      showToast('No Provider TX', 'Cannot simulate escrow release on COD or Direct orders without a verified external payment provider TX.', 'error');
+      return;
+    }
+    const apiRes = await fetch('/api/global-escrow', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'release-escrow', order })
+    }).then(r => r.json().catch(() => ({}))).catch(() => ({}));
+    if (!apiRes?.ok) {
+      showToast('Provider Error', apiRes?.message || 'Escrow provider disbursement failed.', 'error');
+      return;
+    }
+    order.escrowStatus = 'Released via Licensed Provider';
+    order.orderStatus = 'Completed (Provider Escrow Disbursed)';
     order.status = order.orderStatus;
     const seller = getPartSellerById(order.sellerId);
     if (seller) {
       seller.completedOrders = Number(seller.completedOrders || 0) + 1;
       if (typeof sbSavePartsMarketplaceRecord === 'function') await sbSavePartsMarketplaceRecord('seller', seller);
     }
+  } else if (cmd === 'complete-cod') {
+    order.escrowStatus = order.paymentProvider === 'cod' ? 'COD Handover Confirmed (No Online Escrow)' : 'Direct Order Settled (No Online Escrow)';
+    order.orderStatus = 'Completed (COD / Direct)';
+    order.status = order.orderStatus;
   } else if (cmd === 'approve-refund') {
-    order.escrowStatus = 'Refunded to Buyer';
+    if (hasTx) {
+      const apiRes = await fetch('/api/global-escrow', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'refund-order', order })
+      }).then(r => r.json().catch(() => ({}))).catch(() => ({}));
+      if (!apiRes?.ok) {
+        showToast('Provider Refund Failed', apiRes?.message || 'Provider refund API returned error.', 'error');
+        return;
+      }
+      order.escrowStatus = 'Refunded via Provider';
+    } else {
+      order.escrowStatus = 'Cancelled / Direct Order Closed (Restocked)';
+    }
     order.orderStatus = 'Refund Approved & Completed';
     order.status = order.orderStatus;
     const items = Array.isArray(order.items) && order.items.length ? order.items : [{ partId: order.partId, qty: 1 }];
@@ -2048,6 +2757,7 @@ async function adminManagePartOrder(orderId, cmd) {
     order.status = order.orderStatus;
   }
 
+  order.auditTrail = [...(order.auditTrail || []), { ts: new Date().toISOString(), event: `ADMIN_${cmd.toUpperCase()}`, actor: 'Owner Admin' }];
   order.updatedAt = new Date().toISOString();
   if (typeof sbSavePartsMarketplaceRecord === 'function') await sbSavePartsMarketplaceRecord('order', order);
   persistPartsMarketplaceLocalState();
