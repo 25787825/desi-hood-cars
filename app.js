@@ -37,9 +37,12 @@ let appState = {
   isAdminCarsLoading: false,
   dealers: [],
   parts: [],
+  partSellers: [],
   blogs: [],
   inquiries: [],
   partOrders: [],
+  partReports: [],
+  partReviews: [],
   favorites: [],
   recentlyViewed: [],
   buyers: [],
@@ -109,6 +112,9 @@ document.addEventListener("DOMContentLoaded", () => {
   renderMarketplace();
   refreshPublicCars();
   renderDealersDirectory();
+  if (typeof initSparePartsMarketplaceState === 'function') {
+    initSparePartsMarketplaceState();
+  }
   renderSpareParts();
   renderBlogs();
   syncBrandAutoUpdates(false);
@@ -258,6 +264,9 @@ function changeCountryLocation(countryCode) {
   renderMarketplace();
   renderNewCarsView();
   renderDealersDirectory();
+  if (typeof initSparePartsMarketplaceState === 'function') {
+    initSparePartsMarketplaceState();
+  }
   renderSpareParts();
   renderDealerPortal();
   calculateFinancing();
@@ -275,6 +284,9 @@ function changeGlobalCurrency(currCode) {
   renderMarketplace();
   renderNewCarsView();
   renderDealersDirectory();
+  if (typeof initSparePartsMarketplaceState === 'function') {
+    initSparePartsMarketplaceState();
+  }
   renderSpareParts();
   renderDealerPortal();
   calculateFinancing();
@@ -366,6 +378,12 @@ function initStorage() {
     const storedRecent = localStorage.getItem('desihood_recently_viewed');
     appState.recentlyViewed = storedRecent ? JSON.parse(storedRecent) : [];
     appState.partOrders = storedPartOrders ? JSON.parse(storedPartOrders) : [];
+    const storedPartSellers = localStorage.getItem('desihood_part_sellers');
+    const storedPartReports = localStorage.getItem('desihood_part_reports');
+    const storedPartReviews = localStorage.getItem('desihood_part_reviews');
+    appState.partSellers = storedPartSellers ? JSON.parse(storedPartSellers) : [...(typeof INITIAL_PART_SELLERS !== 'undefined' ? INITIAL_PART_SELLERS : [])];
+    appState.partReports = storedPartReports ? JSON.parse(storedPartReports) : [];
+    appState.partReviews = storedPartReviews ? JSON.parse(storedPartReviews) : [];
     appState.buyers = storedBuyers ? JSON.parse(storedBuyers) : [];
     appState.currentBuyerId = storedCurrentBuyer || null;
     appState.dealerRequests = storedDealerRequests ? JSON.parse(storedDealerRequests) : [];
@@ -385,6 +403,9 @@ function initStorage() {
     appState.favorites = [];
     appState.recentlyViewed = [];
     appState.partOrders = [];
+    appState.partSellers = [...(typeof INITIAL_PART_SELLERS !== 'undefined' ? INITIAL_PART_SELLERS : [])];
+    appState.partReports = [];
+    appState.partReviews = [];
     appState.buyers = [];
     appState.currentBuyerId = null;
     appState.dealerRequests = [];
@@ -402,6 +423,9 @@ function saveAllState() {
   localStorage.setItem('desihood_favorites', JSON.stringify(appState.favorites));
   localStorage.setItem('desihood_recently_viewed', JSON.stringify(appState.recentlyViewed || []));
   localStorage.setItem('desihood_part_orders', JSON.stringify(appState.partOrders));
+  localStorage.setItem('desihood_part_sellers', JSON.stringify(appState.partSellers || []));
+  localStorage.setItem('desihood_part_reports', JSON.stringify(appState.partReports || []));
+  localStorage.setItem('desihood_part_reviews', JSON.stringify(appState.partReviews || []));
   localStorage.setItem('desihood_buyers', JSON.stringify(appState.buyers));
   if (appState.currentBuyerId) {
     localStorage.setItem('desihood_current_buyer', appState.currentBuyerId);
@@ -453,8 +477,14 @@ const SEO_ROUTES = {
   },
   'spare-parts': {
     path: '/spare-parts',
-    title: 'Genuine OEM & Performance Spare Parts | Desi Hood Cars',
-    description: 'Shop certified spare parts, brakes, forged wheels, and tuning upgrades with fast shipping.'
+    title: 'Car & SUV Spare Parts Marketplace | Official Verified Sellers | Desi Hood Cars',
+    description: 'Shop genuine OEM, tested kabuli, and performance car & SUV spare parts from official Admin-verified sellers with buyer escrow protection.'
+  },
+  'parts-seller-portal': {
+    path: '/spare-parts-seller',
+    noindex: true,
+    title: 'Official Spare Parts Seller Portal | Desi Hood Cars',
+    description: 'Apply or manage your Admin-verified Car & SUV spare parts shop.'
   },
   'dealers-directory': {
     path: '/verified-dealers',
@@ -528,6 +558,8 @@ function resolveInitialViewFromUrl() {
   const paramView = params.get('view');
   if (paramView && SEO_ROUTES[paramView]) return paramView;
   if (path === '/blogs' || path === '/newsroom' || path === '/blogger') return 'blogs';
+  if (path === '/parts-shop') return 'spare-parts';
+  if (path === '/spare-parts-seller') return 'parts-seller-portal';
   if (path === '/dealer-login') return 'dealer-portal';
   if (path === '/dealer-forgot-password' || path === '/forgot-password') return 'dealer-forgot-password';
   if (path === '/reset-password') return 'dealer-reset-password';
@@ -580,6 +612,7 @@ function switchView(viewName, options = {}) {
     { id: 'youtube', el: document.getElementById('view-youtube'), btn: document.getElementById('nav-btn-youtube') },
     { id: 'dealers-directory', el: document.getElementById('view-dealers-directory'), btn: document.getElementById('nav-btn-dealers') },
     { id: 'spare-parts', el: document.getElementById('view-spare-parts'), btn: document.getElementById('nav-btn-parts') },
+    { id: 'parts-seller-portal', el: document.getElementById('view-parts-seller-portal'), btn: null },
     { id: 'sell-car', el: document.getElementById('view-sell-car'), btn: document.getElementById('nav-btn-sell') },
     { id: 'financing', el: document.getElementById('view-financing'), btn: document.getElementById('nav-btn-financing') },
     { id: 'about', el: document.getElementById('view-about'), btn: document.getElementById('nav-btn-about') },
@@ -641,6 +674,7 @@ function switchView(viewName, options = {}) {
   else if (viewName === 'youtube') renderYouTubeView();
   else if (viewName === 'dealers-directory') renderDealersDirectory();
   else if (viewName === 'spare-parts') renderSpareParts();
+  else if (viewName === 'parts-seller-portal' && typeof renderPartsSellerPortal === 'function') renderPartsSellerPortal();
   else if (viewName === 'buyer-account') renderBuyerAccountView();
   else if (viewName === 'dealer-portal') renderDealerPortal();
   else if (viewName === 'dealer-forgot-password' && typeof initForgotPasswordView === 'function') initForgotPasswordView();
@@ -769,242 +803,8 @@ function filterPartsByCategory(category) {
   renderSpareParts();
 }
 
-function renderSpareParts() {
-  const container = document.getElementById("spare-parts-grid");
-  if (!container) return;
-
-  const keyword = (document.getElementById("parts-keyword-search")?.value || '').toLowerCase().trim();
-  const category = appState.activePartsCategory;
-
-  const country = appState.currentCountry || 'ALL';
-  let filtered = appState.parts.filter(part => {
-    if (country !== 'ALL' && (part.country || 'US') !== country) return false;
-    if (category !== 'all' && part.category !== category) return false;
-    if (keyword) {
-      const text = `${part.name} ${part.category} ${part.compatibility} ${part.partNumber} ${part.description}`.toLowerCase();
-      if (!text.includes(keyword)) return false;
-    }
-    return true;
-  });
-
-  if (filtered.length === 0) {
-    container.innerHTML = `
-      <div class="col-span-full py-12 text-center text-slate-400 glass-panel rounded-2xl border border-slate-800">
-        <i data-lucide="wrench" class="w-10 h-10 mx-auto mb-2 text-slate-600"></i>
-        <h4 class="text-white font-bold">No spare parts match your search</h4>
-        <p class="text-xs text-slate-500 mt-1">Try searching for other components or view all categories.</p>
-      </div>
-    `;
-    lucide.createIcons();
-    return;
-  }
-
-  container.innerHTML = filtered.map(part => `
-    <div class="glass-card rounded-2xl overflow-hidden flex flex-col justify-between border border-slate-800 group">
-      <div>
-        <div class="relative h-48 bg-slate-950 overflow-hidden car-image-container">
-          <img src="${part.image}" alt="${part.name}" class="w-full h-full object-cover">
-          <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-900/90 text-amber-400 border border-slate-700">
-            ${part.condition}
-          </span>
-          <span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/90 text-slate-950">
-            ${part.inStock > 0 ? `${part.inStock} in Stock` : 'Out of Stock'}
-          </span>
-        </div>
-
-        <div class="p-4">
-          <span class="text-[10px] uppercase font-bold text-slate-500 tracking-wider">${part.category}</span>
-          <h3 class="text-sm font-bold text-white group-hover:text-amber-400 transition-colors leading-snug line-clamp-2 mt-0.5">
-            ${part.name}
-          </h3>
-
-          <p class="text-[11px] text-slate-400 mt-2 flex items-center">
-            <i data-lucide="check" class="w-3 h-3 text-emerald-400 mr-1 flex-shrink-0"></i>
-            <span class="truncate">${part.compatibility}</span>
-          </p>
-
-          <div class="flex items-center justify-between mt-3 pt-3 border-t border-slate-800/80">
-            <div>
-              <span class="text-[10px] text-slate-500 block uppercase">Price</span>
-              <span class="text-base font-black text-amber-400 font-mono">${formatCurrency(part.price)}</span>
-            </div>
-            <span class="text-[10px] text-slate-400 font-mono bg-slate-900 px-2 py-1 rounded border border-slate-800">
-              #${part.partNumber || 'OEM'}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Actions: Details & Buy Now -->
-      <div class="p-4 pt-0 grid grid-cols-2 gap-2">
-        <button onclick="openPartDetailModal('${part.id}')" class="py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold border border-slate-700 flex items-center justify-center space-x-1 transition-colors">
-          <i data-lucide="info" class="w-3.5 h-3.5"></i>
-          <span>Details</span>
-        </button>
-        <button onclick="openPartCheckoutModal('${part.id}')" class="py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center justify-center space-x-1 transition-all shadow-md shadow-emerald-600/25">
-          <i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i>
-          <span>Buy Now</span>
-        </button>
-      </div>
-
-    </div>
-  `).join("");
-
-  lucide.createIcons();
-}
-
-function openPartDetailModal(partId) {
-  const part = appState.parts.find(p => p.id === partId);
-  if (!part) return;
-
-  const container = document.getElementById("part-detail-modal-content");
-  if (!container) return;
-
-  container.innerHTML = `
-    <div class="relative h-64 sm:h-72 w-full bg-slate-950 rounded-2xl overflow-hidden mb-6">
-      <img src="${part.image}" alt="${part.name}" class="w-full h-full object-cover">
-      <div class="absolute bottom-3 left-3 bg-slate-950/90 px-3 py-1 rounded-xl border border-slate-800 text-amber-400 text-xs font-bold">
-        ${part.category} &bull; ${part.condition}
-      </div>
-    </div>
-
-    <div>
-      <span class="text-xs text-slate-500 font-mono">Part Number: ${part.partNumber || 'OEM-GENUINE'}</span>
-      <h2 class="text-xl sm:text-2xl font-black text-white heading-font mt-1">${part.name}</h2>
-      
-      <div class="flex items-center space-x-4 my-4">
-        <span class="text-3xl font-black text-amber-400 font-mono">${formatCurrency(part.price)}</span>
-        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-          In Stock (${part.inStock || 1} units available)
-        </span>
-      </div>
-
-      <!-- Specs Table -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 my-5 p-4 rounded-2xl bg-slate-950 border border-slate-800 text-xs">
-        <div>
-          <span class="text-slate-500 block text-[11px] uppercase font-bold">Vehicle Compatibility</span>
-          <span class="text-slate-200 font-medium">${part.compatibility}</span>
-        </div>
-        <div>
-          <span class="text-slate-500 block text-[11px] uppercase font-bold">Warranty Coverage</span>
-          <span class="text-slate-200 font-medium">${part.warranty || '1 Year Guarantee'}</span>
-        </div>
-        <div>
-          <span class="text-slate-500 block text-[11px] uppercase font-bold">Seller</span>
-          <span class="text-amber-400 font-medium">${part.sellerName || 'Verified Parts Dealer'}</span>
-        </div>
-        <div>
-          <span class="text-slate-500 block text-[11px] uppercase font-bold">Delivery</span>
-          <span class="text-emerald-400 font-medium">Express Tracked Courier</span>
-        </div>
-      </div>
-
-      <div class="mb-6">
-        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Product Description</h4>
-        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${part.description}</p>
-      </div>
-
-      <div class="flex items-center space-x-3 pt-4 border-t border-slate-800">
-        <button onclick="closeModal('modal-part-detail')" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium">
-          Close
-        </button>
-        <button onclick="closeModal('modal-part-detail'); openPartCheckoutModal('${part.id}')" class="flex-grow py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm uppercase tracking-wider flex items-center justify-center space-x-2 shadow-lg shadow-emerald-600/30">
-          <i data-lucide="shopping-bag" class="w-4 h-4"></i>
-          <span>Buy Now (${formatCurrency(part.price)})</span>
-        </button>
-      </div>
-    </div>
-  `;
-
-  openModal("modal-part-detail");
-  lucide.createIcons();
-}
-
-function openPartCheckoutModal(partId) {
-  const part = appState.parts.find(p => p.id === partId);
-  if (!part) return;
-
-  document.getElementById("checkout-part-id").value = part.id;
-  document.getElementById("checkout-part-summary").textContent = `Product: ${part.name} &bull; Part #${part.partNumber || 'OEM'}`;
-  document.getElementById("checkout-total-price").textContent = formatCurrency(part.price);
-
-  openModal("modal-part-checkout");
-}
-
-function handlePartCheckoutSubmit(e) {
-  e.preventDefault();
-  const partId = document.getElementById("checkout-part-id").value;
-  const part = appState.parts.find(p => p.id === partId);
-
-  const order = {
-    id: "order-" + Date.now(),
-    partId: partId,
-    partName: part ? part.name : "Spare Part",
-    price: part ? part.price : 0,
-    currency: appState.currentCurrency,
-    customerName: document.getElementById("checkout-name").value.trim(),
-    phone: document.getElementById("checkout-phone").value.trim(),
-    email: document.getElementById("checkout-email").value.trim(),
-    country: document.getElementById("checkout-country").value.trim(),
-    city: document.getElementById("checkout-city").value.trim(),
-    address: document.getElementById("checkout-address").value.trim(),
-    paymentMethod: document.getElementById("checkout-payment-method").value,
-    status: "Confirmed & Dispatched",
-    createdAt: new Date().toISOString()
-  };
-
-  appState.partOrders.unshift(order);
-  if (part && part.inStock > 0) part.inStock--;
-
-  saveAllState();
-  closeModal("modal-part-checkout");
-  renderSpareParts();
-
-  showToast("⚡ Order Confirmed!", `Thank you ${order.customerName}. Your order for "${order.partName}" is confirmed! Dispatched via ${order.paymentMethod}.`, "success");
-}
-
-function openAddPartModal() {
-  assignAutoPartImage();
-  openModal("modal-add-part");
-}
-
-function assignAutoPartImage() {
-  const random = SAMPLE_PART_IMAGES[Math.floor(Math.random() * SAMPLE_PART_IMAGES.length)];
-  const input = document.getElementById("part-form-image");
-  if (input) input.value = random;
-}
-
-function handlePartSubmit(e) {
-  e.preventDefault();
-  const activeDealer = getActiveDealer();
-
-  const newPart = {
-    id: "part-" + Date.now(),
-    sellerId: activeDealer.id,
-    country: activeDealer.country || (appState.currentCountry !== 'ALL' ? appState.currentCountry : 'US'),
-    sellerName: activeDealer.name,
-    sellerPhone: activeDealer.phone,
-    sellerWhatsapp: activeDealer.whatsapp || activeDealer.phone,
-    name: document.getElementById("part-form-name").value.trim(),
-    category: document.getElementById("part-form-category").value,
-    price: parseFloat(document.getElementById("part-form-price").value),
-    partNumber: document.getElementById("part-form-number").value.trim() || "OEM-" + Math.floor(1000 + Math.random() * 9000),
-    condition: document.getElementById("part-form-condition").value,
-    compatibility: document.getElementById("part-form-compatibility").value.trim(),
-    image: document.getElementById("part-form-image").value.trim() || SAMPLE_PART_IMAGES[0],
-    description: document.getElementById("part-form-description").value.trim() || "Authentic quality automotive spare part.",
-    warranty: "1 Year Performance Warranty",
-    inStock: 5,
-    rating: 5.0
-  };
-
-  appState.parts.unshift(newPart);
-  saveAllState();
-  closeModal("modal-add-part");
-  renderSpareParts();
-
-  showToast("Spare Part Published!", `"${newPart.name}" is now live for buyers to purchase!`, "success");
-}
+// Spare Parts Marketplace rendering, checkout, cart, escrow orders & verified seller portal
+// are handled by spare-parts-marketplace.js (loaded before app.js).
 
 // ==========================================
 // ADVANCED CAR SEARCH, FILTERING & SORTING ENGINE
@@ -5743,7 +5543,7 @@ function switchOwnerTab(tab) {
   if (!requireOwnerAccess()) return;
   appState.activeOwnerTab = tab;
 
-  const tabs = ['requests', 'dealers', 'cars', 'buyers', 'content'];
+  const tabs = ['requests', 'dealers', 'cars', 'buyers', 'content', 'parts'];
   const activeCls = "px-4 py-2.5 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 flex items-center space-x-2 transition-colors";
   const inactiveCls = "px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-700 flex items-center space-x-2 transition-colors";
 
@@ -5760,6 +5560,7 @@ function switchOwnerTab(tab) {
   else if (tab === 'cars') renderOwnerCarsModeration();
   else if (tab === 'buyers') renderOwnerBuyersDirectory();
   else if (tab === 'content') renderOwnerContentModeration();
+  else if (tab === 'parts' && typeof renderAdminPartsHub === 'function') renderAdminPartsHub();
 
   lucide.createIcons();
 }
@@ -5817,6 +5618,7 @@ function renderOwnerConsole() {
   renderOwnerCarsModeration();
   renderOwnerBuyersDirectory();
   renderOwnerContentModeration();
+  if (typeof renderAdminPartsHub === 'function') renderAdminPartsHub();
   if (typeof renderSupabaseStatusUI === "function") renderSupabaseStatusUI();
   lucide.createIcons();
 }

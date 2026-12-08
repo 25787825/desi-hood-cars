@@ -107,18 +107,118 @@ CREATE TABLE IF NOT EXISTS public.buyer_profiles (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- 5. SPARE PARTS TABLE
+-- 5. SPARE PARTS MARKETPLACE CATALOG TABLE
 CREATE TABLE IF NOT EXISTS public.spare_parts (
   id TEXT PRIMARY KEY,
+  seller_id TEXT DEFAULT '',
+  seller_name TEXT DEFAULT '',
+  seller_phone TEXT DEFAULT '',
+  seller_whatsapp TEXT DEFAULT '',
+  verified_seller BOOLEAN NOT NULL DEFAULT false,
+  vehicle_type TEXT DEFAULT 'Car & SUV',
+  make TEXT DEFAULT '',
+  model TEXT DEFAULT '',
+  year_from INT DEFAULT 2005,
+  year_to INT DEFAULT 2026,
+  condition TEXT DEFAULT 'Genuine OEM',
   name TEXT NOT NULL,
   category TEXT NOT NULL,
   part_number TEXT DEFAULT '',
   compatibility TEXT DEFAULT '',
   price NUMERIC NOT NULL,
   country TEXT NOT NULL DEFAULT 'US',
+  city TEXT DEFAULT '',
   stock INTEGER NOT NULL DEFAULT 1,
   image TEXT DEFAULT '',
+  images JSONB DEFAULT '[]'::jsonb,
   description TEXT DEFAULT '',
+  warranty TEXT DEFAULT '1 Year Genuine Warranty',
+  return_policy TEXT DEFAULT '7-Day Escrow Protected Return',
+  moderation_status TEXT NOT NULL DEFAULT 'approved',
+  featured BOOLEAN NOT NULL DEFAULT false,
+  rating NUMERIC NOT NULL DEFAULT 5.0,
+  reviews_count INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 5B. VERIFIED SPARE PARTS SELLERS TABLE (STRICT BUSINESS & CNIC VERIFICATION)
+CREATE TABLE IF NOT EXISTS public.parts_sellers (
+  id TEXT PRIMARY KEY,
+  business_name TEXT NOT NULL,
+  owner_name TEXT NOT NULL,
+  business_type TEXT NOT NULL,
+  email TEXT NOT NULL,
+  password_hash TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL,
+  whatsapp TEXT DEFAULT '',
+  otp_verified BOOLEAN NOT NULL DEFAULT false,
+  cnic_or_reg_number TEXT NOT NULL,
+  authorization_ref TEXT DEFAULT '',
+  country TEXT NOT NULL DEFAULT 'PK',
+  city TEXT NOT NULL,
+  shop_address TEXT NOT NULL,
+  shop_photo TEXT DEFAULT '',
+  verification_doc_photo TEXT DEFAULT '',
+  authorization_doc_photo TEXT DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',
+  official_badge BOOLEAN NOT NULL DEFAULT false,
+  rejection_reason TEXT DEFAULT '',
+  rating NUMERIC NOT NULL DEFAULT 5.0,
+  reviews_count INT NOT NULL DEFAULT 0,
+  completed_orders INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  reviewed_at TIMESTAMPTZ
+);
+
+-- 5C. SPARE PARTS ORDERS & ESCROW TABLE
+CREATE TABLE IF NOT EXISTS public.part_orders (
+  id TEXT PRIMARY KEY,
+  tracking_code TEXT NOT NULL,
+  seller_id TEXT NOT NULL,
+  seller_name TEXT DEFAULT '',
+  customer_name TEXT NOT NULL,
+  customer_email TEXT NOT NULL,
+  customer_phone TEXT NOT NULL,
+  country TEXT NOT NULL,
+  city TEXT NOT NULL,
+  address TEXT NOT NULL,
+  items JSONB NOT NULL DEFAULT '[]'::jsonb,
+  subtotal NUMERIC NOT NULL DEFAULT 0,
+  currency TEXT DEFAULT 'USD',
+  payment_method TEXT NOT NULL,
+  escrow_status TEXT NOT NULL DEFAULT 'Held in Escrow',
+  order_status TEXT NOT NULL DEFAULT 'Pending Payment / Escrow Hold',
+  refund_reason TEXT DEFAULT '',
+  cancellation_reason TEXT DEFAULT '',
+  buyer_confirmed BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 5D. SPARE PARTS FRAUD REPORTS & CUSTOMER PROTECTION TABLE
+CREATE TABLE IF NOT EXISTS public.part_reports (
+  id TEXT PRIMARY KEY,
+  target_type TEXT NOT NULL,
+  target_id TEXT NOT NULL,
+  target_name TEXT DEFAULT '',
+  seller_id TEXT DEFAULT '',
+  reporter_name TEXT NOT NULL,
+  reporter_email TEXT DEFAULT '',
+  reason TEXT NOT NULL,
+  details TEXT DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'Open',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 5E. SPARE PARTS BUYER REVIEWS TABLE
+CREATE TABLE IF NOT EXISTS public.part_reviews (
+  id TEXT PRIMARY KEY,
+  part_id TEXT NOT NULL,
+  seller_id TEXT NOT NULL,
+  order_id TEXT DEFAULT '',
+  buyer_name TEXT NOT NULL,
+  rating INT NOT NULL CHECK (rating >= 1 AND rating <= 5),
+  comment TEXT DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -205,6 +305,10 @@ ALTER TABLE public.spare_parts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.blogs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.inquiries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.showroom_owners_pk ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.parts_sellers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.part_orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.part_reports ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.part_reviews ENABLE ROW LEVEL SECURITY;
 
 -- Public Client Policies (using explicit TO anon, authenticated clauses)
 CREATE POLICY "public_read_dealers" ON public.dealers FOR SELECT TO anon, authenticated USING (true);
@@ -229,6 +333,12 @@ CREATE POLICY "public_update_buyers" ON public.buyer_profiles FOR UPDATE TO anon
 CREATE POLICY "public_read_parts" ON public.spare_parts FOR SELECT TO anon, authenticated USING (true);
 CREATE POLICY "public_write_parts" ON public.spare_parts FOR INSERT TO anon, authenticated WITH CHECK (true);
 CREATE POLICY "public_update_parts" ON public.spare_parts FOR UPDATE TO anon, authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "public_delete_parts" ON public.spare_parts FOR DELETE TO anon, authenticated USING (true);
+
+CREATE POLICY "public_all_parts_sellers" ON public.parts_sellers FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "public_all_part_orders" ON public.part_orders FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "public_all_part_reports" ON public.part_reports FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "public_all_part_reviews" ON public.part_reviews FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 
 CREATE POLICY "public_read_blogs" ON public.blogs FOR SELECT TO anon, authenticated USING (true);
 CREATE POLICY "public_write_blogs" ON public.blogs FOR INSERT TO anon, authenticated WITH CHECK (true);

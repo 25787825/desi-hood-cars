@@ -332,32 +332,91 @@ function mapRowToBlog(row) {
 }
 
 function mapPartToRow(p) {
+  const cleanDesc = String(p.description || "").replace(/\n*__PART_META__:[\s\S]*$/, "").trim();
+  const meta = {
+    sellerId: p.sellerId || "",
+    sellerName: p.sellerName || "Official Parts Partner",
+    sellerPhone: p.sellerPhone || "",
+    sellerWhatsapp: p.sellerWhatsapp || "",
+    verifiedSeller: Boolean(p.verifiedSeller),
+    vehicleType: p.vehicleType || "Car & SUV",
+    make: p.make || "",
+    model: p.model || "",
+    yearFrom: Number(p.yearFrom || 2005),
+    yearTo: Number(p.yearTo || 2026),
+    condition: p.condition || "Genuine OEM",
+    city: p.city || "",
+    images: Array.isArray(p.images) ? p.images : (p.image ? [p.image] : []),
+    warranty: p.warranty || "1 Year Genuine Warranty",
+    returnPolicy: p.returnPolicy || "7-Day Escrow Protected Return",
+    moderationStatus: p.moderationStatus || "approved",
+    moderationReasons: Array.isArray(p.moderationReasons) ? p.moderationReasons : [],
+    featured: Boolean(p.featured),
+    rating: Number(p.rating || 5.0),
+    reviewsCount: Number(p.reviewsCount || 0),
+    createdAt: p.createdAt || new Date().toISOString()
+  };
   return {
     id: p.id,
     name: p.name,
-    category: p.category || "Engine",
+    category: p.category || "Engine & Mechanical",
     part_number: p.partNumber || "",
     compatibility: p.compatibility || "",
     price: Number(p.price || 0),
-    country: p.country || "US",
-    stock: Number(p.stock || 1),
+    country: p.country || "PK",
+    stock: Number(p.inStock !== undefined ? p.inStock : (p.stock !== undefined ? p.stock : 1)),
     image: p.image || "",
-    description: p.description || ""
+    description: `${cleanDesc}\n\n__PART_META__:${JSON.stringify(meta)}`
   };
 }
 
 function mapRowToPart(row) {
+  const rawDesc = String(row.description || "");
+  const splitIdx = rawDesc.indexOf("__PART_META__:");
+  const cleanDesc = splitIdx >= 0 ? rawDesc.slice(0, splitIdx).trim() : rawDesc;
+  let meta = {};
+  if (splitIdx >= 0) {
+    try {
+      meta = JSON.parse(rawDesc.slice(splitIdx + "__PART_META__:".length)) || {};
+    } catch {
+      meta = {};
+    }
+  }
+  const stockCount = Number(row.stock !== undefined ? row.stock : 1);
+  const heroImg = row.image || (Array.isArray(meta.images) && meta.images[0]) || "https://images.unsplash.com/photo-1580273916550-e323be2ae537?auto=format&fit=crop&w=800&q=80";
   return {
     id: row.id,
+    sellerId: meta.sellerId || row.seller_id || "",
+    sellerName: meta.sellerName || row.seller_name || "Official Verified Seller",
+    sellerPhone: meta.sellerPhone || row.seller_phone || "",
+    sellerWhatsapp: meta.sellerWhatsapp || row.seller_whatsapp || "",
+    verifiedSeller: meta.verifiedSeller !== undefined ? Boolean(meta.verifiedSeller) : Boolean(row.verified_seller),
+    vehicleType: meta.vehicleType || row.vehicle_type || "Car & SUV",
+    make: meta.make || row.make || "",
+    model: meta.model || row.model || "",
+    yearFrom: Number(meta.yearFrom || row.year_from || 2005),
+    yearTo: Number(meta.yearTo || row.year_to || 2026),
+    condition: meta.condition || row.condition || "Genuine OEM",
     name: row.name,
-    category: row.category || "Engine",
+    category: row.category || "Engine & Mechanical",
     partNumber: row.part_number || "",
     compatibility: row.compatibility || "",
     price: Number(row.price || 0),
-    country: row.country || "US",
-    stock: Number(row.stock || 1),
-    image: row.image || "",
-    description: row.description || ""
+    country: row.country || "PK",
+    city: meta.city || row.city || "",
+    stock: stockCount,
+    inStock: stockCount,
+    image: heroImg,
+    images: Array.isArray(meta.images) && meta.images.length ? meta.images : [heroImg],
+    description: cleanDesc,
+    warranty: meta.warranty || row.warranty || "1 Year Genuine Warranty",
+    returnPolicy: meta.returnPolicy || row.return_policy || "7-Day Escrow Protected Return",
+    moderationStatus: meta.moderationStatus || row.moderation_status || "approved",
+    moderationReasons: Array.isArray(meta.moderationReasons) ? meta.moderationReasons : [],
+    featured: Boolean(meta.featured || row.featured),
+    rating: Number(meta.rating || row.rating || 5.0),
+    reviewsCount: Number(meta.reviewsCount || row.reviews_count || 0),
+    createdAt: meta.createdAt || row.created_at || new Date().toISOString()
   };
 }
 
@@ -510,22 +569,69 @@ async function syncFromSupabase() {
       appState.blogs = blogsRes.data.map(mapRowToBlog);
     }
     if (partsRes.data && partsRes.data.length > 0) {
-      appState.parts = partsRes.data.map(mapRowToPart);
+      const cloudParts = partsRes.data.map(mapRowToPart);
+      const cloudIds = new Set(cloudParts.map(p => p.id));
+      const seedDefaults = (typeof INITIAL_PARTS !== "undefined" ? INITIAL_PARTS : []).filter(p => !cloudIds.has(p.id));
+      appState.parts = [...cloudParts, ...seedDefaults];
     }
     if (inqRes.data && inqRes.data.length > 0) {
-      appState.inquiries = inqRes.data.map(row => ({
-        id: row.id,
-        carId: row.car_id,
-        dealerId: row.dealer_id,
-        carName: row.car_name,
-        customerName: row.customer_name,
-        customerEmail: row.customer_email,
-        customerPhone: row.customer_phone,
-        type: row.type,
-        message: row.message,
-        status: row.status,
-        createdAt: row.created_at
-      }));
+      const carInqs = [];
+      const cloudSellers = [];
+      const cloudOrders = [];
+      const cloudReports = [];
+      const cloudReviews = [];
+
+      inqRes.data.forEach(row => {
+        const t = String(row.type || "");
+        if (t === "__PARTS_SELLER__") {
+          try { const obj = JSON.parse(row.message || "{}"); if (obj?.id) cloudSellers.push(obj); } catch {}
+        } else if (t === "__PARTS_ORDER__") {
+          try { const obj = JSON.parse(row.message || "{}"); if (obj?.id) cloudOrders.push(obj); } catch {}
+        } else if (t === "__PARTS_REPORT__") {
+          try { const obj = JSON.parse(row.message || "{}"); if (obj?.id) cloudReports.push(obj); } catch {}
+        } else if (t === "__PARTS_REVIEW__") {
+          try { const obj = JSON.parse(row.message || "{}"); if (obj?.id) cloudReviews.push(obj); } catch {}
+        } else {
+          carInqs.push({
+            id: row.id,
+            carId: row.car_id,
+            dealerId: row.dealer_id,
+            carName: row.car_name,
+            customerName: row.customer_name,
+            customerEmail: row.customer_email,
+            customerPhone: row.customer_phone,
+            type: row.type,
+            message: row.message,
+            status: row.status,
+            createdAt: row.created_at
+          });
+        }
+      });
+
+      appState.inquiries = carInqs;
+      if (typeof appState !== "undefined") {
+        if (cloudSellers.length) {
+          const cloudIds = new Set(cloudSellers.map(s => s.id));
+          const seedSellers = (typeof INITIAL_PART_SELLERS !== "undefined" ? INITIAL_PART_SELLERS : []).filter(s => !cloudIds.has(s.id));
+          const localOnly = (appState.partSellers || []).filter(s => !cloudIds.has(s.id) && !seedSellers.some(sd => sd.id === s.id));
+          appState.partSellers = [...cloudSellers, ...localOnly, ...seedSellers];
+        }
+        if (cloudOrders.length) {
+          const cloudIds = new Set(cloudOrders.map(o => o.id));
+          const localOnly = (appState.partOrders || []).filter(o => !cloudIds.has(o.id));
+          appState.partOrders = [...cloudOrders, ...localOnly];
+        }
+        if (cloudReports.length) {
+          const cloudIds = new Set(cloudReports.map(r => r.id));
+          const localOnly = (appState.partReports || []).filter(r => !cloudIds.has(r.id));
+          appState.partReports = [...cloudReports, ...localOnly];
+        }
+        if (cloudReviews.length) {
+          const cloudIds = new Set(cloudReviews.map(r => r.id));
+          const localOnly = (appState.partReviews || []).filter(r => !cloudIds.has(r.id));
+          appState.partReviews = [...cloudReviews, ...localOnly];
+        }
+      }
     }
     if (buyersRes.data && buyersRes.data.length > 0) {
       const existingById = new Map((appState.buyers || []).map(b => [b.id, b]));
@@ -545,6 +651,8 @@ async function syncFromSupabase() {
     renderMarketplace();
     renderDealersDirectory();
     renderSpareParts();
+    if (typeof renderPartsSellerPortal === "function") renderPartsSellerPortal();
+    if (typeof renderAdminPartsHub === "function" && appState.isOwnerAuthenticated) renderAdminPartsHub();
     renderBlogs();
     if (typeof syncShowroomOwnersPkFromCloud === "function" && typeof appState !== "undefined" && appState.isOwnerAuthenticated) {
       syncShowroomOwnersPkFromCloud();
@@ -646,6 +754,36 @@ async function sbDeleteRecord(table, id) {
     console.error(`Supabase delete (${table}) exception:`, err);
     return { ok: false, error: err.message };
   }
+}
+
+async function sbSaveSparePart(part) {
+  return await sbUpsertRecord("spare_parts", mapPartToRow(part));
+}
+
+async function sbDeleteSparePart(partId) {
+  return await sbDeleteRecord("spare_parts", partId);
+}
+
+async function sbSavePartsMarketplaceRecord(kind, record) {
+  if (!record || !record.id) return { ok: false, error: "Invalid parts marketplace record." };
+  const typeTag = `__PARTS_${String(kind || "ITEM").toUpperCase()}__`;
+  const rowPayload = {
+    id: record.id,
+    car_id: null,
+    dealer_id: null,
+    car_name: String(record.trackingCode || record.targetName || record.businessType || record.partId || "Spare Parts Marketplace").slice(0, 140),
+    customer_name: String(record.businessName || record.customerName || record.reporterName || record.buyerName || "Parts User").slice(0, 120),
+    customer_email: String(record.email || record.customerEmail || record.reporterEmail || "").slice(0, 140),
+    customer_phone: String(record.phone || record.customerPhone || "").slice(0, 60),
+    type: typeTag,
+    message: JSON.stringify(record),
+    status: String(record.status || record.orderStatus || "active").slice(0, 60)
+  };
+  return await sbUpsertRecord("inquiries", rowPayload);
+}
+
+async function sbDeletePartsMarketplaceRecord(id) {
+  return await sbDeleteRecord("inquiries", id);
 }
 
 async function compressImageForFallback(fileOrDataUri, maxWidth = 960, quality = 0.72) {

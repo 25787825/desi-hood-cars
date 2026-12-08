@@ -1150,72 +1150,202 @@
     </div>
 
     <!-- ============================================== -->
-    <!-- VIEW: SPARE PARTS & PERFORMANCE STORE          -->
+    <!-- VIEW: CAR & SUV SPARE PARTS MARKETPLACE        -->
     <!-- ============================================== -->
     <div id="view-spare-parts" class="hidden py-12">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        <!-- Header & Seller CTA -->
-        <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-slate-800 mb-8">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+
+        <!-- Header & Marketplace Actions -->
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5 pb-6 border-b border-slate-800">
           <div>
             <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-semibold uppercase tracking-wider mb-3">
               <i data-lucide="wrench" class="w-3.5 h-3.5 text-amber-400"></i>
-              <span>OEM & Performance Parts Marketplace</span>
+              <span>Escrow Protected &bull; Car &amp; SUV OEM &amp; Aftermarket Hub</span>
             </div>
             <h2 class="text-3xl sm:text-4xl font-extrabold text-white heading-font">
-              Auto Spare Parts & Performance Hub
+              Car &amp; SUV Spare Parts Marketplace
             </h2>
-            <p class="text-slate-400 text-xs sm:text-sm mt-1 max-w-xl">
-              Authentic certified performance upgrades, genuine OEM replacements, tires, and body kits with express global delivery.
+            <p class="text-slate-400 text-xs sm:text-sm mt-1.5 max-w-2xl">
+              Shop genuine OEM, brand new, aftermarket, and inspected kabuli/used Car &amp; SUV parts nationwide. Only Admin-verified Official Businesses can sell — every online payment is protected by Escrow.
             </p>
           </div>
 
-          <div class="flex items-center space-x-3">
-            <button onclick="openAddPartModal()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs uppercase tracking-wider flex items-center space-x-2 transition-all shadow-lg shadow-amber-500/20 btn-primary-glow">
-              <i data-lucide="plus-circle" class="w-4 h-4"></i>
-              <span>List a Spare Part (For Sellers)</span>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" onclick="openPartsCartModal()" id="parts-cart-btn" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs uppercase tracking-wider flex items-center space-x-2 shadow-lg shadow-amber-500/20 transition-all">
+              <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+              <span>Cart (<span id="parts-cart-count">0</span>)</span>
+            </button>
+            <button type="button" onclick="openPartOrdersModal()" id="parts-orders-btn" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-emerald-300 border border-emerald-500/40 font-bold text-xs flex items-center space-x-1.5 transition-colors">
+              <i data-lucide="package-check" class="w-4 h-4"></i>
+              <span>Orders &amp; Escrow Track</span>
+            </button>
+            <button type="button" onclick="openPartsPolicyModal()" class="px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-sky-300 border border-sky-500/35 font-bold text-xs flex items-center space-x-1.5 transition-colors">
+              <i data-lucide="shield-check" class="w-4 h-4"></i>
+              <span>Buyer Protection</span>
+            </button>
+            <button type="button" onclick="openPartsSellerPortalEntry()" id="parts-seller-portal-btn" class="px-4 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 border border-emerald-500/40 font-extrabold text-xs uppercase tracking-wider flex items-center space-x-1.5 transition-colors">
+              <i data-lucide="store" class="w-4 h-4"></i>
+              <span>Official Seller Portal</span>
             </button>
           </div>
         </div>
 
-        <!-- Filter Pills & Search Bar -->
-        <div class="glass-panel p-4 rounded-2xl border border-slate-800 mb-8 flex flex-col md:flex-row items-center justify-between gap-4">
-          
-          <!-- Category Pills -->
-          <div class="flex flex-wrap items-center gap-2" id="parts-category-filters">
-            <button onclick="filterPartsByCategory('all')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 shadow-sm" data-category="all">
-              All Parts
-            </button>
-            <button onclick="filterPartsByCategory('Brakes & Suspension')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="Brakes & Suspension">
-              Brakes & Suspension
-            </button>
-            <button onclick="filterPartsByCategory('Engine & Exhaust')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="Engine & Exhaust">
-              Engine & Exhaust
-            </button>
-            <button onclick="filterPartsByCategory('Tires & Wheels')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="Tires & Wheels">
-              Tires & Wheels
-            </button>
-            <button onclick="filterPartsByCategory('Body & Aero')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="Body & Aero">
-              Body & Aero
-            </button>
-            <button onclick="filterPartsByCategory('Lighting & Electronics')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="Lighting & Electronics">
-              Lighting & Electronics
-            </button>
+        <!-- Showcase Tabs & Smart Search -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="parts-showcase-all" onclick="setPartsShowcaseMode('all')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-amber-500 text-slate-950 shadow-md transition-colors">All Parts</button>
+            <button type="button" id="parts-showcase-featured" onclick="setPartsShowcaseMode('featured')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-slate-300 border border-slate-800 hover:border-amber-500/40 transition-colors">Featured Parts</button>
+            <button type="button" id="parts-showcase-recent" onclick="setPartsShowcaseMode('recent')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-slate-300 border border-slate-800 hover:border-amber-500/40 transition-colors">Recently Added</button>
+            <button type="button" id="parts-showcase-sellers" onclick="setPartsShowcaseMode('sellers')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-slate-300 border border-slate-800 hover:border-amber-500/40 transition-colors">Verified Official Shops</button>
           </div>
 
-          <!-- Quick Part Search -->
-          <div class="relative w-full md:w-64">
-            <input type="text" id="parts-keyword-search" oninput="debounceFilterParts()" placeholder="Search part name, fitment..." class="w-full bg-slate-900 border border-slate-700 rounded-xl pl-9 pr-3.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
+          <div class="relative w-full md:w-80">
+            <input type="text" id="parts-keyword-search" oninput="debounceFilterParts(); renderPartsSearchSuggestions();" autocomplete="off" placeholder="Search part name, OEM #, Fortuner, Civic..." class="w-full bg-slate-900 border border-slate-700 rounded-xl pl-9 pr-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
             <i data-lucide="search" class="w-3.5 h-3.5 text-slate-500 absolute left-3 top-2.5"></i>
+            <div id="parts-search-suggestions" class="hidden absolute left-0 right-0 top-10 z-30 bg-slate-950 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden"></div>
+          </div>
+        </div>
+
+        <!-- Category Pills (Car & SUV Categories) -->
+        <div class="glass-panel p-3.5 rounded-2xl border border-slate-800 flex flex-wrap items-center gap-2" id="parts-category-filters">
+          <button onclick="filterPartsByCategory('all')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 shadow-sm" data-category="all">All Categories</button>
+          <button onclick="filterPartsByCategory('Engine & Mechanical')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="Engine & Mechanical">Engine &amp; Mechanical</button>
+          <button onclick="filterPartsByCategory('Brakes & Suspension')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="Brakes & Suspension">Brakes &amp; Suspension</button>
+          <button onclick="filterPartsByCategory('Body, Bumpers & Exterior')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="Body, Bumpers & Exterior">Body &amp; Exterior</button>
+          <button onclick="filterPartsByCategory('Electrical, Lights & Sensors')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="Electrical, Lights & Sensors">Electrical &amp; Lights</button>
+          <button onclick="filterPartsByCategory('Tires, Alloys & 4x4')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="Tires, Alloys & 4x4">Tires &amp; Alloys</button>
+          <button onclick="filterPartsByCategory('SUV Off-Road & 4x4 Upgrades')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="SUV Off-Road & 4x4 Upgrades">SUV Off-Road &amp; 4x4</button>
+        </div>
+
+        <!-- Detailed Fitment, Condition, Price & Location Filter Panel -->
+        <div class="glass-panel p-4 rounded-2xl border border-slate-800 space-y-3">
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 text-xs">
+            <select id="parts-filter-vehicle" onchange="renderSpareParts()" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white">
+              <option value="all">Car &amp; SUV</option>
+              <option value="Car">Cars Only</option>
+              <option value="SUV / 4x4">SUV &amp; 4x4 Only</option>
+            </select>
+            <select id="parts-filter-condition" onchange="renderSpareParts()" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white">
+              <option value="all">All Conditions</option>
+              <option value="Genuine OEM">Genuine OEM</option>
+              <option value="Brand New">Brand New</option>
+              <option value="New Aftermarket">New Aftermarket</option>
+              <option value="Used Tested">Used / Kabuli Tested</option>
+            </select>
+            <select id="parts-filter-make" onchange="renderSpareParts()" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white">
+              <option value="all">All Makes</option>
+            </select>
+            <input type="text" id="parts-filter-model" oninput="debounceFilterParts()" placeholder="Model (e.g. Fortuner)" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white placeholder-slate-500">
+            <input type="number" id="parts-filter-year" oninput="debounceFilterParts()" placeholder="Year (e.g. 2024)" min="1990" max="2027" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white placeholder-slate-500">
+            <input type="number" id="parts-filter-min-price" oninput="debounceFilterParts()" placeholder="Min Price" min="0" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white placeholder-slate-500">
+            <input type="number" id="parts-filter-max-price" oninput="debounceFilterParts()" placeholder="Max Price" min="0" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white placeholder-slate-500">
+            <select id="parts-filter-location" onchange="renderSpareParts()" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white">
+              <option value="all">All Locations</option>
+            </select>
           </div>
 
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
+            <div class="flex items-center gap-4">
+              <label class="flex items-center space-x-2 text-emerald-300 font-semibold cursor-pointer">
+                <input type="checkbox" id="parts-filter-verified-only" onchange="renderSpareParts()" class="rounded border-slate-700 bg-slate-950 text-emerald-500">
+                <span>Official Verified Sellers Only</span>
+              </label>
+              <span id="spare-parts-results-count" class="text-slate-400">Loading spare parts...</span>
+            </div>
+            <button type="button" onclick="resetSparePartsFilters()" class="text-amber-400 hover:underline font-bold">Reset All Filters</button>
+          </div>
         </div>
 
         <!-- Spare Parts Product Grid -->
         <div id="spare-parts-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          <!-- Rendered dynamically by app.js -->
+          <!-- Rendered dynamically by spare-parts-marketplace.js -->
         </div>
 
+        <!-- Verified Official Sellers Directory Grid -->
+        <div id="spare-parts-sellers-grid" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <!-- Rendered dynamically by spare-parts-marketplace.js -->
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ============================================== -->
+    <!-- VIEW: OFFICIAL SPARE PARTS SELLER PORTAL       -->
+    <!-- ============================================== -->
+    <div id="view-parts-seller-portal" class="hidden py-12">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        <!-- Locked State (Strictly requires Admin-Approved Official Seller Login) -->
+        <div id="parts-seller-portal-locked" class="max-w-xl mx-auto glass-panel p-8 rounded-3xl border border-amber-500/40 text-center space-y-4">
+          <div class="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center mx-auto">
+            <i data-lucide="shield-check" class="w-8 h-8 text-amber-400"></i>
+          </div>
+          <h2 class="text-2xl font-extrabold text-white heading-font">Official Spare Parts Seller Portal</h2>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Strict Rule: Only original spare parts manufacturers, authorized dealers, and registered physical spare parts shops approved manually by Admin after CNIC, mobile OTP, and shop photo verification may publish parts here.
+          </p>
+          <div class="flex flex-wrap justify-center gap-3 pt-2">
+            <button type="button" onclick="openModal('modal-parts-seller-auth'); switchPartsSellerAuthTab('login')" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs uppercase">Sign In (Approved Sellers)</button>
+            <button type="button" onclick="openModal('modal-parts-seller-auth'); switchPartsSellerAuthTab('apply')" class="px-5 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 border border-emerald-500/40 font-extrabold text-xs uppercase">Apply for Business Verification</button>
+          </div>
+        </div>
+
+        <!-- Unlocked Official Seller Shop Dashboard -->
+        <div id="parts-seller-portal-unlocked" class="hidden space-y-6">
+          <div class="glass-panel p-6 sm:p-8 rounded-3xl border border-emerald-500/40 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div>
+              <span class="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-black uppercase mb-2">
+                <i data-lucide="badge-check" class="w-3.5 h-3.5"></i>
+                <span>Official Verified Seller Shop</span>
+              </span>
+              <h2 id="ps-dash-shop-name" class="text-2xl sm:text-3xl font-extrabold text-white heading-font">Official Parts Shop</h2>
+              <p id="ps-dash-shop-meta" class="text-xs text-slate-400 mt-1">Verified Authorized Business</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button type="button" onclick="openAddPartModal()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs flex items-center space-x-1.5 shadow-lg shadow-amber-500/20">
+                <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                <span>+ List New Spare Part</span>
+              </button>
+              <button type="button" onclick="switchView('spare-parts')" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 text-xs font-bold">
+                View Storefront
+              </button>
+              <button type="button" onclick="logoutPartsSellerPortal()" class="px-4 py-2.5 rounded-xl bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 text-xs font-bold">
+                Logout Seller
+              </button>
+            </div>
+          </div>
+
+          <!-- Seller KPIs -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="glass-panel p-4 rounded-2xl border border-slate-800">
+              <span class="text-[10px] uppercase font-bold text-slate-400">Active Parts Listed</span>
+              <div id="ps-stat-parts-count" class="text-2xl font-black text-white mt-1">0</div>
+            </div>
+            <div class="glass-panel p-4 rounded-2xl border border-slate-800">
+              <span class="text-[10px] uppercase font-bold text-slate-400">Customer Orders</span>
+              <div id="ps-stat-orders-count" class="text-2xl font-black text-sky-400 mt-1">0</div>
+            </div>
+            <div class="glass-panel p-4 rounded-2xl border border-slate-800">
+              <span class="text-[10px] uppercase font-bold text-slate-400">Held in Escrow</span>
+              <div id="ps-stat-escrow-held" class="text-2xl font-black text-amber-400 mt-1">$0</div>
+            </div>
+            <div class="glass-panel p-4 rounded-2xl border border-slate-800">
+              <span class="text-[10px] uppercase font-bold text-slate-400">Escrow Released Payouts</span>
+              <div id="ps-stat-escrow-released" class="text-2xl font-black text-emerald-400 mt-1">$0</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="space-y-3">
+              <h3 class="text-sm font-extrabold uppercase tracking-wider text-white">Shop Spare Parts Inventory</h3>
+              <div id="ps-dash-inventory-list" class="space-y-3"></div>
+            </div>
+            <div class="space-y-3">
+              <h3 class="text-sm font-extrabold uppercase tracking-wider text-white">Incoming Orders &amp; Delivery Fulfillment</h3>
+              <div id="ps-dash-orders-list" class="space-y-3"></div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -2909,6 +3039,10 @@
             <i data-lucide="message-square" class="w-4 h-4 text-purple-400"></i>
             <span>Inquiries &amp; Blogs</span>
           </button>
+          <button id="owner-tab-parts-btn" onclick="switchOwnerTab('parts')" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-700 flex items-center space-x-2 transition-colors">
+            <i data-lucide="wrench" class="w-4 h-4 text-amber-400"></i>
+            <span>Spare Parts Hub</span>
+          </button>
         </div>
 
         <!-- TAB 1: DEALER REQUEST BOX -->
@@ -2977,6 +3111,11 @@
             <h3 class="text-sm font-extrabold text-white uppercase tracking-wider">Published Car Blogs Moderation</h3>
             <div id="owner-blogs-admin-list" class="space-y-3"></div>
           </div>
+        </div>
+
+        <!-- TAB 6: SPARE PARTS MARKETPLACE ADMIN (VERIFICATION, ORDERS, ESCROW, REFUNDS & FRAUD) -->
+        <div id="owner-tab-parts" class="hidden space-y-4">
+          <div id="owner-parts-hub-container"></div>
         </div>
       </div>
 
@@ -3900,17 +4039,44 @@
   </div>
 
   <!-- ============================================== -->
-  <!-- MODAL: SPARE PART "BUY NOW" CHECKOUT           -->
+  <!-- MODAL: SPARE PARTS SHOPPING CART               -->
+  <!-- ============================================== -->
+  <div id="modal-parts-cart" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 modal-backdrop">
+    <div class="bg-slate-900 border border-slate-700/80 rounded-3xl max-w-xl w-full max-h-[90vh] overflow-y-auto modal-content shadow-2xl relative p-6 sm:p-8">
+      <button onclick="closeModal('modal-parts-cart')" class="absolute top-5 right-5 text-slate-400 hover:text-white">
+        <i data-lucide="x" class="w-6 h-6"></i>
+      </button>
+      <div class="mb-5">
+        <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Buyer Escrow Cart</span>
+        <h3 class="text-xl font-extrabold text-white heading-font mt-0.5">Your Spare Parts Cart</h3>
+        <p class="text-xs text-slate-400 mt-1">All purchases include delivery tracking &amp; buyer escrow protection.</p>
+      </div>
+      <div id="parts-cart-items-list" class="space-y-3 mb-5"></div>
+      <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-between mb-4">
+        <span class="text-xs text-slate-400 font-semibold">Cart Subtotal</span>
+        <span id="parts-cart-subtotal" class="text-lg font-black text-amber-400 font-mono">$0</span>
+      </div>
+      <div class="flex gap-2.5">
+        <button type="button" onclick="closeModal('modal-parts-cart')" class="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">Continue Shopping</button>
+        <button type="button" id="parts-cart-checkout-btn" onclick="proceedFromCartToCheckout()" class="flex-1 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase tracking-wider transition-colors disabled:opacity-40">
+          Proceed to Escrow Checkout
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- MODAL: SPARE PART "BUY NOW" / ESCROW CHECKOUT  -->
   <!-- ============================================== -->
   <div id="modal-part-checkout" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 modal-backdrop">
-    <div class="bg-slate-900 border border-slate-700/80 rounded-3xl max-w-lg w-full modal-content shadow-2xl relative p-6 sm:p-8">
+    <div class="bg-slate-900 border border-slate-700/80 rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto modal-content shadow-2xl relative p-6 sm:p-8">
       <button onclick="closeModal('modal-part-checkout')" class="absolute top-5 right-5 text-slate-400 hover:text-white">
         <i data-lucide="x" class="w-6 h-6"></i>
       </button>
 
       <div class="mb-5">
-        <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">⚡ Express Checkout</span>
-        <h3 class="text-xl font-extrabold text-white heading-font mt-0.5">Complete Part Purchase</h3>
+        <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Protected Express Checkout</span>
+        <h3 class="text-xl font-extrabold text-white heading-font mt-0.5">Complete Spare Part Order</h3>
         <p id="checkout-part-summary" class="text-xs text-slate-400 mt-1 font-medium"></p>
       </div>
 
@@ -3925,37 +4091,40 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Phone / WhatsApp *</label>
-            <input type="tel" id="checkout-phone" required placeholder="+1 (555) 019-2831" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+            <input type="tel" id="checkout-phone" required placeholder="+92 300 1234567" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Email Address *</label>
-            <input type="email" id="checkout-email" required placeholder="ahmad@example.com" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+            <input type="email" id="checkout-email" required placeholder="buyer@example.com" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
           </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Country *</label>
-            <input type="text" id="checkout-country" required placeholder="e.g. Pakistan, USA, UAE" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+            <input type="text" id="checkout-country" required placeholder="e.g. Pakistan, UAE, USA" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">City *</label>
-            <input type="text" id="checkout-city" required placeholder="e.g. Lahore, Beverly Hills, Dubai" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+            <input type="text" id="checkout-city" required placeholder="e.g. Lahore, Rawalpindi, Dubai" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
           </div>
         </div>
 
         <div>
           <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Complete Delivery Address *</label>
-          <input type="text" id="checkout-address" required placeholder="Street address, building, apartment, postal code" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+          <input type="text" id="checkout-address" required placeholder="House/Shop #, Street, Sector/Area, Postal Code" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Payment Method</label>
+          <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Payment &amp; Escrow Method</label>
           <select id="checkout-payment-method" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
-            <option value="Cash on Delivery (COD)">Cash on Delivery (Verified Handover)</option>
-            <option value="Credit / Debit Card">Credit / Debit Card (Visa / Mastercard)</option>
-            <option value="Direct Bank Wire / EasyPaisa / Zelle">Direct Bank Wire / Online Transfer</option>
+            <option value="Online Escrow Hold (Card / Bank / Raast)">Online Escrow Hold (Payment Held Until Delivery Confirmation)</option>
+            <option value="Cash on Delivery (COD Protection)">Cash on Delivery (Verified Handover)</option>
           </select>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-[11px] text-emerald-200 leading-relaxed">
+          <strong>Escrow Guarantee:</strong> Online Escrow Hold keeps your funds protected by Desi Hood Cars until you inspect the parcel and click <em>Confirm Delivery</em> in Orders &amp; Escrow Track.
         </div>
 
         <!-- Order Total Box -->
@@ -3966,93 +4135,397 @@
 
         <button type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-slate-950 font-black text-sm uppercase tracking-wider transition-all shadow-lg shadow-emerald-500/25 flex items-center justify-center space-x-2">
           <i data-lucide="shield-check" class="w-4 h-4"></i>
-          <span>Confirm Order & Dispatch Now</span>
+          <span>Place Protected Order</span>
         </button>
       </form>
     </div>
   </div>
 
   <!-- ============================================== -->
-  <!-- MODAL: LIST A SPARE PART (FOR SELLERS)         -->
+  <!-- MODAL: BUYER ORDERS & ESCROW TRACKING          -->
+  <!-- ============================================== -->
+  <div id="modal-part-orders" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 modal-backdrop">
+    <div class="bg-slate-900 border border-slate-700/80 rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto modal-content shadow-2xl relative p-6 sm:p-8">
+      <button onclick="closeModal('modal-part-orders')" class="absolute top-5 right-5 text-slate-400 hover:text-white">
+        <i data-lucide="x" class="w-6 h-6"></i>
+      </button>
+      <div class="mb-5">
+        <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Orders &amp; Escrow Center</span>
+        <h3 class="text-xl font-extrabold text-white heading-font mt-0.5">Track Delivery, Confirm Release or Refund</h3>
+        <p class="text-xs text-slate-400 mt-1">Search by tracking code (`DHC-TRK-...`), your email, phone, or part name.</p>
+      </div>
+      <div class="mb-4">
+        <input type="text" id="orders-search-input" oninput="renderPartOrdersModal()" placeholder="Search tracking code, email, phone, or part name..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+      </div>
+      <div id="part-orders-tracking-list" class="space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- MODAL: VERIFIED SELLER ONLINE SHOP             -->
+  <!-- ============================================== -->
+  <div id="modal-seller-shop" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 modal-backdrop">
+    <div class="bg-slate-900 border border-slate-700/80 rounded-3xl max-w-3xl w-full max-h-[92vh] overflow-y-auto modal-content shadow-2xl relative p-6 sm:p-8">
+      <button onclick="closeModal('modal-seller-shop')" class="absolute top-5 right-5 text-slate-400 hover:text-white">
+        <i data-lucide="x" class="w-6 h-6"></i>
+      </button>
+      <div id="seller-shop-modal-content"></div>
+    </div>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- MODAL: OFFICIAL SELLER AUTH & VERIFICATION     -->
+  <!-- ============================================== -->
+  <div id="modal-parts-seller-auth" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 modal-backdrop">
+    <div class="bg-slate-900 border border-slate-700/80 rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-y-auto modal-content shadow-2xl relative p-6 sm:p-8">
+      <button onclick="closeModal('modal-parts-seller-auth')" class="absolute top-5 right-5 text-slate-400 hover:text-white">
+        <i data-lucide="x" class="w-6 h-6"></i>
+      </button>
+
+      <div class="mb-5">
+        <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Official Verified Businesses Only</span>
+        <h3 class="text-xl font-extrabold text-white heading-font mt-0.5">Spare Parts Seller Portal</h3>
+        <p class="text-xs text-slate-400 mt-1">Only Original Manufacturers, Authorized Parts Dealers, and Registered Physical Spare Parts Shops may apply &amp; sell after manual Admin verification.</p>
+      </div>
+
+      <div class="flex gap-2 mb-5">
+        <button type="button" id="ps-tab-login-btn" onclick="switchPartsSellerAuthTab('login')" class="flex-1 py-2.5 rounded-xl text-xs font-extrabold bg-amber-500 text-slate-950">Approved Seller Login</button>
+        <button type="button" id="ps-tab-apply-btn" onclick="switchPartsSellerAuthTab('apply')" class="flex-1 py-2.5 rounded-xl text-xs font-bold bg-slate-900 text-slate-300 border border-slate-800">Apply for Verification</button>
+      </div>
+
+      <!-- LOGIN PANEL -->
+      <form id="ps-auth-login-panel" onsubmit="handlePartsSellerLoginSubmit(event)" class="space-y-4">
+        <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200">
+          Accounts remain blocked from signing in or listing spare parts until Desi Hood Cars Admin verifies CNIC, OTP, shop photo, and business authorization.
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Registered Business Email *</label>
+          <input type="email" id="ps-login-email" required placeholder="parts@yourshop.com" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Password *</label>
+          <input type="password" id="ps-login-password" required placeholder="Enter seller portal password" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+        </div>
+        <div id="ps-login-feedback" class="hidden p-3 rounded-xl text-xs"></div>
+        <button type="submit" class="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider transition-colors">
+          Sign In to Official Seller Dashboard
+        </button>
+      </form>
+
+      <!-- STRICT APPLICATION PANEL -->
+      <form id="ps-auth-apply-panel" onsubmit="handlePartsSellerApplySubmit(event)" class="hidden space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Business Eligibility Category *</label>
+          <select id="ps-reg-business-type" onchange="toggleAuthorizedDealerProofField()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+            <option value="Registered Physical Spare Parts Shop">Registered Physical Spare Parts Shop</option>
+            <option value="Authorized Parts Dealer">Authorized Parts Dealer (Brand / Distributor Authorized)</option>
+            <option value="Original Parts Manufacturer">Original Parts Manufacturer (OEM / Tier-1)</option>
+            <option value="Customer / Broker">Ordinary Customer / Individual Reseller / Broker (Ineligible)</option>
+          </select>
+        </div>
+
+        <div id="ps-reg-ineligible-warning" class="hidden p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs text-rose-200 font-semibold">
+          Strict Policy Block: Ordinary customers, brokers, and unverified resellers cannot become sellers. Customers may browse and purchase with full escrow protection without registering as a seller.
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Registered Shop / Company Name *</label>
+            <input type="text" id="ps-reg-business-name" required placeholder="e.g. Al-Madina Genuine Motors" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Owner / Authorized Rep Full Name *</label>
+            <input type="text" id="ps-reg-owner-name" required placeholder="Full legal name on CNIC" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">CNIC (13-digit) or Business NTN / Reg # *</label>
+            <input type="text" id="ps-reg-cnic" required placeholder="35202-1234567-1 or NTN/SECP #" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Business Email *</label>
+            <input type="email" id="ps-reg-email" required placeholder="owner@partsshop.com" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+          </div>
+        </div>
+
+        <div id="ps-reg-auth-proof-wrapper" class="hidden space-y-3 p-3.5 rounded-2xl bg-slate-950 border border-sky-500/35">
+          <div>
+            <label class="block text-xs font-semibold text-sky-300 uppercase mb-1">Manufacturer / Distributor Authorization Proof Ref *</label>
+            <input type="text" id="ps-reg-auth-ref" placeholder="Dealership Certificate / OEM Distributor Code" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-sky-400">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-sky-300 uppercase mb-1">Upload Manufacturer Authorization Certificate (Photo)</label>
+            <input type="file" id="ps-reg-auth-doc-photo" accept="image/*" onchange="handleSellerPhotoUpload(this, 'authDocPhotoData', 'ps-auth-doc-preview')" class="w-full text-[11px] text-slate-300">
+            <img id="ps-auth-doc-preview" class="hidden mt-2 h-20 rounded-xl object-cover border border-slate-700">
+          </div>
+        </div>
+
+        <!-- Mobile OTP Verification -->
+        <div class="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-2.5">
+          <label class="block text-xs font-semibold text-slate-300 uppercase">Mobile Number + Mandatory OTP Verification *</label>
+          <div class="flex gap-2">
+            <input type="tel" id="ps-reg-phone" required placeholder="+92 300 1234567" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+            <button type="button" id="ps-send-otp-btn" onclick="handleSendSellerOtp()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs whitespace-nowrap">Send OTP</button>
+          </div>
+          <div id="ps-otp-status-box" class="hidden text-[11px] text-amber-300 p-2 rounded-lg bg-amber-500/10 border border-amber-500/30"></div>
+          <div id="ps-otp-verify-row" class="hidden flex gap-2">
+            <input type="text" id="ps-reg-otp-code" maxlength="6" placeholder="Enter 6-digit OTP" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white font-mono">
+            <button type="button" onclick="handleVerifySellerOtp()" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs">Verify OTP</button>
+          </div>
+          <div id="ps-otp-verified-badge" class="hidden text-xs text-emerald-400 font-bold">Mobile Number Verified via OTP</div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">WhatsApp Number</label>
+            <input type="tel" id="ps-reg-whatsapp" placeholder="+92 300 1234567" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Country *</label>
+            <select id="ps-reg-country" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+              <option value="PK">Pakistan</option>
+              <option value="AE">UAE</option>
+              <option value="SA">Saudi Arabia</option>
+              <option value="US">USA</option>
+              <option value="UK">UK</option>
+              <option value="CA">Canada</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">City *</label>
+            <input type="text" id="ps-reg-city" required placeholder="e.g. Lahore, Rawalpindi" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Physical Shop Complete Street Address *</label>
+          <input type="text" id="ps-reg-address" required placeholder="Shop #, Plaza/Market, Road Name, Landmark, City" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Physical Shop Front Photo *</label>
+            <input type="file" id="ps-reg-shop-photo" accept="image/*" onchange="handleSellerPhotoUpload(this, 'shopPhotoData', 'ps-shop-photo-preview')" class="w-full text-[11px] text-slate-300">
+            <img id="ps-shop-photo-preview" class="hidden mt-2 h-24 w-full rounded-xl object-cover border border-slate-700">
+          </div>
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">CNIC / Business Registration Doc Photo *</label>
+            <input type="file" id="ps-reg-doc-photo" accept="image/*" onchange="handleSellerPhotoUpload(this, 'docPhotoData', 'ps-doc-photo-preview')" class="w-full text-[11px] text-slate-300">
+            <img id="ps-doc-photo-preview" class="hidden mt-2 h-24 w-full rounded-xl object-cover border border-slate-700">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Account Password (min 8, A-Z, 0-9) *</label>
+            <input type="password" id="ps-reg-password" required placeholder="Strong password" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Confirm Password *</label>
+            <input type="password" id="ps-reg-confirm-password" required placeholder="Confirm password" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white">
+          </div>
+        </div>
+
+        <div id="ps-apply-feedback" class="hidden p-3 rounded-xl text-xs"></div>
+
+        <button type="submit" id="ps-reg-submit-btn" class="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase tracking-wider transition-colors disabled:opacity-40">
+          Submit Official Business Application for Manual Admin Approval
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- MODAL: LIST A SPARE PART (VERIFIED SELLERS)    -->
   <!-- ============================================== -->
   <div id="modal-add-part" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 modal-backdrop">
-    <div class="bg-slate-900 border border-slate-700/80 rounded-3xl max-w-xl w-full max-h-[92vh] overflow-y-auto modal-content shadow-2xl relative p-6 sm:p-8">
+    <div class="bg-slate-900 border border-slate-700/80 rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-y-auto modal-content shadow-2xl relative p-6 sm:p-8">
       <button onclick="closeModal('modal-add-part')" class="absolute top-5 right-5 text-slate-400 hover:text-white">
         <i data-lucide="x" class="w-6 h-6"></i>
       </button>
 
       <div class="mb-5">
-        <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Spare Parts Sellers Portal</span>
-        <h3 class="text-xl font-bold text-white heading-font mt-0.5">List a Spare Part for Sale</h3>
-        <p class="text-xs text-slate-400 mt-1">Publish your auto parts, accessories, or tuning components to thousands of car owners.</p>
+        <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Official Verified Seller Inventory</span>
+        <h3 class="text-xl font-bold text-white heading-font mt-0.5">Publish Car / SUV Spare Part</h3>
+        <p class="text-xs text-slate-400 mt-1">Only Admin-approved verified businesses can publish listings. Automated fraud checks inspect every listing.</p>
       </div>
 
-      <form onsubmit="handlePartSubmit(event)" class="space-y-4">
+      <form id="part-listing-form" onsubmit="handlePartSubmit(event)" class="space-y-4">
         <div>
           <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Product Name *</label>
-          <input type="text" id="part-form-name" required placeholder="e.g. Brembo GT Big Brake Kit" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+          <input type="text" id="part-form-name" required placeholder="e.g. Toyota Fortuner Legender OEM Front LED Headlight" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Category *</label>
-            <select id="part-form-category" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
-              <option value="Brakes & Suspension">Brakes & Suspension</option>
-              <option value="Engine & Exhaust">Engine & Exhaust</option>
-              <option value="Tires & Wheels">Tires & Wheels</option>
-              <option value="Body & Aero">Body & Aero</option>
-              <option value="Lighting & Electronics">Lighting & Electronics</option>
+            <select id="part-form-category" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white">
+              <option value="Engine & Mechanical">Engine &amp; Mechanical</option>
+              <option value="Brakes & Suspension">Brakes &amp; Suspension</option>
+              <option value="Body, Bumpers & Exterior">Body, Bumpers &amp; Exterior</option>
+              <option value="Electrical, Lights & Sensors">Electrical, Lights &amp; Sensors</option>
+              <option value="Tires, Alloys & 4x4">Tires, Alloys &amp; 4x4</option>
+              <option value="SUV Off-Road & 4x4 Upgrades">SUV Off-Road &amp; 4x4 Upgrades</option>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Price (USD) *</label>
-            <input type="number" id="part-form-price" required min="10" placeholder="e.g. 1250" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Condition *</label>
+            <select id="part-form-condition" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white">
+              <option value="Genuine OEM">Genuine OEM</option>
+              <option value="Brand New">Brand New</option>
+              <option value="New Aftermarket">New Aftermarket</option>
+              <option value="Used Tested">Used Tested / Kabuli</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Vehicle Segment *</label>
+            <select id="part-form-vehicle-type" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white">
+              <option value="Car & SUV">Car &amp; SUV</option>
+              <option value="Car">Car</option>
+              <option value="SUV / 4x4">SUV / 4x4</option>
+            </select>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Make *</label>
+            <input type="text" id="part-form-make" required placeholder="e.g. Toyota" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Model *</label>
+            <input type="text" id="part-form-model" required placeholder="e.g. Fortuner" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Year From</label>
+            <input type="number" id="part-form-year-from" value="2018" min="1985" max="2027" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Year To</label>
+            <input type="number" id="part-form-year-to" value="2026" min="1985" max="2027" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Price (USD Base) *</label>
+            <input type="number" id="part-form-price" required min="2" step="0.01" placeholder="e.g. 240" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white">
+          </div>
           <div>
             <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">OEM / Part Number</label>
-            <input type="text" id="part-form-number" placeholder="e.g. OEM-992-BR4" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500 uppercase">
+            <input type="text" id="part-form-number" placeholder="e.g. OEM-81110-0K" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white uppercase">
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Condition</label>
-            <select id="part-form-condition" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
-              <option value="Brand New OEM">Brand New OEM</option>
-              <option value="Brand New Performance">Brand New Performance</option>
-              <option value="Like New Tested">Like New Tested</option>
-              <option value="Refurbished">Refurbished</option>
-            </select>
+            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Stock Quantity *</label>
+            <input type="number" id="part-form-stock" required min="1" value="5" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white">
           </div>
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Vehicle Fitment & Compatibility *</label>
-          <input type="text" id="part-form-compatibility" required placeholder="e.g. Fits BMW M3 (G80/F80), Porsche 911, Audi RS" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+          <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Vehicle Fitment &amp; Compatibility *</label>
+          <input type="text" id="part-form-compatibility" required placeholder="e.g. Fits Toyota Fortuner Sigma 4 & Legender (2021-2026)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
+          <label class="block text-xs font-semibold text-slate-300 uppercase">Upload Real Product Photos from Device (Up to 5) *</label>
+          <input type="file" id="part-form-photos-input" accept="image/*" multiple onchange="handlePartPhotosUpload(this)" class="w-full text-xs text-slate-300">
+          <div id="part-form-photos-preview" class="flex flex-wrap gap-2 pt-1"></div>
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Product Photo URL *</label>
-          <div class="flex gap-2">
-            <input type="url" id="part-form-image" required placeholder="https://images.unsplash.com/..." class="flex-grow bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
-            <button type="button" onclick="assignAutoPartImage()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-medium whitespace-nowrap">
-              Auto Photo
-            </button>
-          </div>
+          <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Product Specifications &amp; Warranty Details</label>
+          <textarea id="part-form-description" rows="3" placeholder="Genuine condition, seal stamp, fitment details, warranty period..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500"></textarea>
         </div>
 
-        <div>
-          <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Product Details & Specs</label>
-          <textarea id="part-form-description" rows="3" placeholder="Technical specifications, included hardware, warranty details..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500"></textarea>
-        </div>
-
-        <div class="pt-3">
-          <button type="submit" class="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs uppercase tracking-wider transition-colors btn-primary-glow flex items-center justify-center space-x-2">
+        <div class="pt-2">
+          <button type="submit" class="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider transition-colors btn-primary-glow flex items-center justify-center space-x-2">
             <i data-lucide="plus-circle" class="w-4 h-4"></i>
-            <span>Publish Spare Part for Sale</span>
+            <span>Publish Verified Spare Part</span>
           </button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- MODAL: REPORT SUSPICIOUS SELLER OR PART        -->
+  <!-- ============================================== -->
+  <div id="modal-report-part" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 modal-backdrop">
+    <div class="bg-slate-900 border border-rose-500/40 rounded-3xl max-w-md w-full modal-content shadow-2xl relative p-6 sm:p-7">
+      <button onclick="closeModal('modal-report-part')" class="absolute top-5 right-5 text-slate-400 hover:text-white">
+        <i data-lucide="x" class="w-6 h-6"></i>
+      </button>
+      <div class="mb-4">
+        <span class="text-xs font-bold uppercase tracking-wider text-rose-400">Anti-Fraud &amp; Customer Safety</span>
+        <h3 class="text-lg font-extrabold text-white heading-font mt-0.5">Report Suspicious Listing or Seller</h3>
+        <p id="report-target-label" class="text-xs text-amber-300 mt-1 font-semibold"></p>
+      </div>
+      <form onsubmit="handlePartReportSubmit(event)" class="space-y-3.5">
+        <input type="hidden" id="report-target-type">
+        <input type="hidden" id="report-target-id">
+        <input type="hidden" id="report-seller-id">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Your Name *</label>
+          <input type="text" id="report-name" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Your Email *</label>
+          <input type="email" id="report-email" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Fraud / Violation Reason *</label>
+          <select id="report-reason" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+            <option value="Counterfeit / Fake OEM Claim">Counterfeit / Fake OEM Claim</option>
+            <option value="Misleading Photos or Fitment">Misleading Photos or Fitment</option>
+            <option value="Suspiciously Low Price / Scam">Suspiciously Low Price / Scam Attempt</option>
+            <option value="Unverified Broker / Non-Physical Seller">Unverified Broker / Non-Physical Seller</option>
+            <option value="Offline Payment Solicitation Outside Escrow">Asking for Unsafe Advance Outside Escrow</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Evidence / Details *</label>
+          <textarea id="report-details" required rows="3" placeholder="Explain what looks suspicious..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"></textarea>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs uppercase tracking-wider">
+          Submit Fraud Report to Admin
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- MODAL: BUYER PROTECTION, ESCROW & SELLER RULES -->
+  <!-- ============================================== -->
+  <div id="modal-parts-policy" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 modal-backdrop">
+    <div class="bg-slate-900 border border-sky-500/40 rounded-3xl max-w-xl w-full max-h-[90vh] overflow-y-auto modal-content shadow-2xl relative p-6 sm:p-8">
+      <button onclick="closeModal('modal-parts-policy')" class="absolute top-5 right-5 text-slate-400 hover:text-white">
+        <i data-lucide="x" class="w-6 h-6"></i>
+      </button>
+      <div class="mb-4">
+        <span class="text-xs font-bold uppercase tracking-wider text-sky-400">Marketplace Safety &amp; Policies</span>
+        <h3 class="text-xl font-extrabold text-white heading-font mt-0.5">Buyer Escrow &amp; Original Seller Policy</h3>
+      </div>
+      <div class="space-y-3 text-xs text-slate-300 leading-relaxed">
+        <div class="p-3.5 rounded-2xl bg-slate-950 border border-slate-800">
+          <h4 class="font-bold text-emerald-400 mb-1">1. Payment Escrow Protection</h4>
+          <p>Online Escrow payments are held safely by Desi Hood Cars until you receive the part, verify OEM/condition fitment, and click <strong>Confirm Delivery</strong> in <em>Orders &amp; Escrow Track</em>.</p>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-slate-950 border border-slate-800">
+          <h4 class="font-bold text-amber-400 mb-1">2. 7-Day Returns, Cancellation &amp; Refunds</h4>
+          <p>Cancel unshipped orders anytime for automatic stock restoration. If an item arrives damaged, counterfeit, or mismatched, click <strong>Request Refund / Dispute Hold</strong> to freeze seller payout immediately.</p>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-slate-950 border border-slate-800">
+          <h4 class="font-bold text-sky-400 mb-1">3. Official Verified Businesses Only</h4>
+          <p>Only <strong>Original Manufacturers</strong>, <strong>Authorized Parts Dealers</strong>, and <strong>Registered Physical Spare Parts Shops</strong> verified via CNIC, OTP, Shop Photos, Authorization Proof, and manual Admin approval may sell here.</p>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-slate-950 border border-slate-800">
+          <h4 class="font-bold text-rose-400 mb-1">4. Anti-Fraud Monitoring</h4>
+          <p>Every listing undergoes automatic price/fraud risk scoring. Customers can flag suspicious sellers/parts anytime; confirmed fraud triggers immediate suspension.</p>
+        </div>
+      </div>
+      <button type="button" onclick="closeModal('modal-parts-policy')" class="mt-5 w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs">Close Policy Guide</button>
     </div>
   </div>
 
@@ -4586,13 +5059,14 @@
   <!-- Scripts -->
   <script src="vendor/supabase.min.js"></script>
   <script src="data.js"></script>
-  <script src="supabase-client.js?v=3"></script>
+  <script src="supabase-client.js?v=4"></script>
   <script src="motion3d.js"></script>
   <script src="poster-studio.js"></script>
   <script src="blogger-connect.js"></script>
   <script src="facebook-connect.js?v=3"></script>
   <script src="dealer-auth.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <script src="spare-parts-marketplace.js?v=1"></script>
+  <script src="app.js?v=4"></script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {
       lucide.createIcons();
