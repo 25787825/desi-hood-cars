@@ -556,7 +556,15 @@ async function syncFromSupabase() {
       const cloudReqs = reqRes.data.map(row => {
         const mapped = mapRowToRequest(row);
         const prev = existingReqs.get(mapped.id);
-        if (prev && prev.passwordHash && !mapped.passwordHash) mapped.passwordHash = prev.passwordHash;
+        if (prev) {
+          if (prev.passwordHash && !mapped.passwordHash) mapped.passwordHash = prev.passwordHash;
+          if (prev.applicationId) mapped.applicationId = prev.applicationId;
+          if (prev.sellerType) mapped.sellerType = prev.sellerType;
+          if (prev.fatherName) mapped.fatherName = prev.fatherName;
+          if (prev.cnicMasked) mapped.cnicMasked = prev.cnicMasked;
+          if (prev.otpVerified) mapped.otpVerified = prev.otpVerified;
+          if (prev.documents) mapped.documents = prev.documents;
+        }
         return mapped;
       });
       const localOnly = (appState.dealerRequests || []).filter(lr => !reqRes.data.some(sr => sr.id === lr.id));
@@ -575,13 +583,20 @@ async function syncFromSupabase() {
       const cloudReports = [];
       const cloudReviews = [];
       const cloudAuditLogs = [];
+      const cloudDigitalApps = [];
       let cloudGlobalEscrowCfg = null;
 
       const deletedRecordIds = new Set();
 
       inqRes.data.forEach(row => {
         const t = String(row.type || "");
-        if (t === "__PARTS_SELLER__") {
+        if (t === "__DIGITAL_APP__") {
+          try {
+            const obj = JSON.parse(row.message || "{}");
+            const k = obj?.applicationId || obj?.id;
+            if (k && !cloudDigitalApps.some(x => (x.applicationId || x.id) === k)) cloudDigitalApps.push(obj);
+          } catch {}
+        } else if (t === "__PARTS_SELLER__") {
           try { const obj = JSON.parse(row.message || "{}"); if (obj?.id && !cloudSellers.some(x => x.id === obj.id)) cloudSellers.push(obj); } catch {}
         } else if (t === "__PARTS_ORDER__") {
           try { const obj = JSON.parse(row.message || "{}"); if (obj?.id && !cloudOrders.some(x => x.id === obj.id)) cloudOrders.push(obj); } catch {}
@@ -641,6 +656,29 @@ async function syncFromSupabase() {
           const cloudIds = new Set(cloudReviews.map(r => r.id));
           const localOnly = (appState.partReviews || []).filter(r => !cloudIds.has(r.id));
           appState.partReviews = [...cloudReviews, ...localOnly];
+        }
+        if (cloudDigitalApps.length) {
+          const activeApps = cloudDigitalApps.filter(a => !deletedRecordIds.has(a.applicationId || a.id));
+          const appIds = new Set(activeApps.map(a => a.applicationId || a.id));
+          const localApps = (appState.digitalApplications || []).filter(a => !appIds.has(a.applicationId || a.id) && !deletedRecordIds.has(a.applicationId || a.id));
+          appState.digitalApplications = [...activeApps, ...localApps];
+
+          // Enrich matching vehicle seller requests with KYC, Seller Type, CNIC masked & uploaded docs
+          const byId = new Map(activeApps.map(a => [a.applicationId || a.id, a]));
+          const byEmail = new Map(activeApps.filter(a => a.kind === 'vehicle_seller' && a.email).map(a => [a.email.toLowerCase(), a]));
+          appState.dealerRequests = (appState.dealerRequests || []).map(req => {
+            const match = byId.get(req.applicationId || req.id) || (req.email ? byEmail.get(req.email.toLowerCase()) : null);
+            if (!match) return req;
+            return {
+              ...req,
+              applicationId: match.applicationId || req.applicationId || req.id,
+              sellerType: match.sellerType || req.sellerType,
+              fatherName: match.fatherName || req.fatherName,
+              cnicMasked: match.cnicMasked || req.cnicMasked,
+              otpVerified: Boolean(match.otpVerified || req.otpVerified),
+              documents: match.documents || req.documents
+            };
+          });
         }
         if (cloudAuditLogs.length) {
           appState.globalAuditLogs = cloudAuditLogs;
