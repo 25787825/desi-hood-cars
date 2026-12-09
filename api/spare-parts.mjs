@@ -325,8 +325,8 @@ export default async function handler(req, res) {
       if (candidateHash !== verified.payload.codeHash) {
         return res.status(401).json({ ok: false, message: 'Incorrect 6-digit OTP code. Please check and try again.' });
       }
-      const verifiedOtpProof = signToken({ purpose: 'parts_otp_verified', phone }, 3600);
-      return res.status(200).json({ ok: true, phone, verifiedOtpProof, message: `Mobile number ${phone} verified!` });
+      const verifiedOtpProof = signToken({ purpose: 'parts_otp_verified', otpVerified: true, phone }, 3600);
+      return res.status(200).json({ ok: true, phone, verifiedOtpProof, verifiedProofToken: verifiedOtpProof, message: `Mobile number ${phone} verified!` });
     }
 
     // 3. STRICT SELLER APPLICATION & ELIGIBILITY VALIDATION
@@ -387,13 +387,15 @@ export default async function handler(req, res) {
       }
 
       const passwordHash = await hashPassword(body.password);
+      const applicationId = `APP-PRT-${new Date().getFullYear()}-${crypto.randomInt(100000, 999999)}`;
       return res.status(200).json({
         ok: true,
+        applicationId,
         passwordHash,
         otpVerified: true,
         status: 'pending',
         officialBadge: false,
-        message: 'Application verified for Admin manual review. Publishing stays blocked until Admin approves.'
+        message: `Application ${applicationId} verified for Admin manual review. Publishing stays blocked until Admin approves.`
       });
     }
 
@@ -409,10 +411,12 @@ export default async function handler(req, res) {
       if (!seller) {
         return res.status(401).json({ ok: false, message: 'No Official Parts Seller account found for this email.' });
       }
-      if (seller.status === 'pending') {
+      if (seller.status === 'pending' || seller.status === 'docs_requested') {
         return res.status(403).json({
           ok: false,
-          message: `Application for "${seller.businessName}" is pending manual Admin verification. Sellers cannot log in or publish parts until approved.`
+          message: seller.status === 'docs_requested'
+            ? `Admin requested additional verification documents for "${seller.businessName}"${seller.rejectionReason ? `: ${seller.rejectionReason}` : '. Please check your email / Application Status Tracker.'}`
+            : `Application for "${seller.businessName}" is pending manual Admin verification. Sellers cannot log in or publish parts until approved.`
         });
       }
       if (seller.status === 'rejected') {

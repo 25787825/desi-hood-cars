@@ -247,90 +247,115 @@
 
       </div>
 
-      <!-- All-Pages Navigation Bar (Always Visible Across All Screen Sizes) -->
-      <nav aria-label="All Pages" class="border-t border-slate-800/70 py-2.5 flex items-center gap-1.5 overflow-x-auto lg:flex-wrap lg:justify-center no-scrollbar">
-        <button id="nav-btn-marketplace" onclick="switchView('marketplace')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors text-slate-950 bg-amber-500 border border-amber-400 shadow-md shadow-amber-500/20 flex items-center space-x-1.5">
-          <i data-lucide="car" class="w-3.5 h-3.5"></i>
-          <span>Explore Cars</span>
-        </button>
-        <button id="nav-btn-new-cars" onclick="switchView('new-cars')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/50 transition-colors flex items-center space-x-1.5">
-          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-400"></i>
-          <span>New Cars</span>
-        </button>
-        <button id="nav-btn-old-cars" onclick="switchView('old-cars')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/50 transition-colors flex items-center space-x-1.5">
-          <i data-lucide="history" class="w-3.5 h-3.5 text-orange-400"></i>
-          <span>Old Cars</span>
-        </button>
-        <button id="nav-btn-browse-more" onclick="switchView('browse-more')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/50 transition-colors flex items-center space-x-1.5">
-          <i data-lucide="compass" class="w-3.5 h-3.5 text-cyan-400"></i>
-          <span>Browse More</span>
-        </button>
-        <button id="nav-btn-gallery" onclick="switchView('gallery')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/50 transition-colors flex items-center space-x-1.5">
-          <i data-lucide="images" class="w-3.5 h-3.5 text-amber-400"></i>
-          <span>Showroom Gallery</span>
-        </button>
-        <button id="nav-btn-blogs" onclick="switchView('blogs')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/50 transition-colors flex items-center space-x-1.5">
-          <i data-lucide="newspaper" class="w-3.5 h-3.5 text-sky-400"></i>
-          <span>Car Blogs &amp; News</span>
-        </button>
-        <button id="nav-btn-youtube" onclick="switchView('youtube')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/50 transition-colors flex items-center space-x-1.5">
-          <i data-lucide="youtube" class="w-3.5 h-3.5 text-rose-500"></i>
-          <span>YouTube Videos</span>
-        </button>
-        <button id="nav-btn-parts" onclick="switchView('spare-parts')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/50 transition-colors flex items-center space-x-1.5">
-          <i data-lucide="wrench" class="w-3.5 h-3.5 text-amber-400"></i>
-          <span>Spare Parts Hub</span>
-        </button>
-        <button id="nav-btn-dealers" onclick="switchView('dealers-directory')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/50 transition-colors flex items-center space-x-1.5">
-          <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-400"></i>
-          <span>Verified Dealers</span>
-        </button>
-        <button id="nav-btn-sell" onclick="switchView('sell-car')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/50 transition-colors flex items-center space-x-1.5">
-          <i data-lucide="banknote" class="w-3.5 h-3.5 text-rose-400"></i>
-          <span>Sell Your Car</span>
-        </button>
-        <button id="nav-btn-financing" onclick="switchView('financing')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/50 transition-colors flex items-center space-x-1.5">
-          <i data-lucide="calculator" class="w-3.5 h-3.5 text-cyan-400"></i>
-          <span>Financing</span>
-        </button>
-        <button id="nav-btn-become-dealer" onclick="switchView('become-dealer')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 transition-colors border border-amber-500/30 flex items-center space-x-1.5">
-          <i data-lucide="store" class="w-3.5 h-3.5 text-amber-400"></i>
-          <span>Become a Dealer</span>
-        </button>
-        <button id="nav-btn-buyer-account" onclick="switchView('buyer-account')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10 transition-colors border border-emerald-500/30 flex items-center space-x-1.5">
-          <i data-lucide="user-plus" class="w-3.5 h-3.5 text-emerald-400"></i>
-          <span id="buyer-account-nav-label">Buyer Account</span>
-        </button>
-        <button id="nav-btn-portal" onclick="setPortalRole('dealer')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/50 transition-colors flex items-center space-x-1.5">
-          <i data-lucide="briefcase" class="w-3.5 h-3.5 text-purple-400"></i>
-          <span>Dealer Portal</span>
-        </button>
-        <button id="nav-btn-owner-desk" onclick="openOwnerConsole()" class="flex shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors border border-rose-500/30 items-center space-x-1.5">
-          <i id="nav-owner-desk-icon" data-lucide="shield" class="w-3.5 h-3.5 text-rose-400"></i>
-          <span id="nav-owner-desk-label">Admin</span>
-          <span id="owner-pending-requests-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white">0</span>
-        </button>
-        <button id="nav-btn-showroom-owners-pk" onclick="openShowroomOwnersPKPage()" class="hidden shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 transition-colors border border-amber-500/30 items-center space-x-1.5">
-          <i data-lucide="building-2" class="w-3.5 h-3.5 text-amber-400"></i>
-          <span>Showroom Owners Pakistan</span>
-        </button>
-        <button id="nav-btn-owner-logout" onclick="logoutAdminConsole()" class="hidden shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-red-400 hover:text-white hover:bg-red-600 transition-colors border border-red-500/40 items-center space-x-1.5">
-          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-          <span>Logout Admin</span>
-        </button>
-        <button id="nav-btn-about" onclick="switchView('about')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/50 transition-colors flex items-center space-x-1.5">
-          <i data-lucide="info" class="w-3.5 h-3.5 text-blue-400"></i>
-          <span>About Us</span>
-        </button>
-        <button id="nav-btn-contact" onclick="switchView('contact')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/50 transition-colors flex items-center space-x-1.5">
-          <i data-lucide="phone-call" class="w-3.5 h-3.5 text-emerald-400"></i>
-          <span>Contact Us</span>
-        </button>
-        <button id="nav-btn-favorites" onclick="openFavoritesModal()" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/50 transition-colors flex items-center space-x-1.5">
-          <i data-lucide="heart" class="w-3.5 h-3.5 text-rose-500"></i>
-          <span>Saved (<span id="saved-favorites-count">0</span>)</span>
-        </button>
-      </nav>
+      <!-- TWO PRIMARY MARKETPLACE HEADERS NAVIGATION BAR -->
+      <div class="border-t border-slate-800/70 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <nav id="primary-two-marketplace-nav" aria-label="Main Marketplaces" class="flex items-center gap-2 sm:gap-3">
+
+          <!-- PRIMARY HEADER 1: CARS & SUVs -->
+          <div class="relative">
+            <button id="nav-btn-marketplace" type="button" onclick="togglePrimaryNavDropdown('nav-dropdown-cars-suvs', event)" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-black uppercase tracking-wider transition-all text-slate-950 bg-amber-500 border border-amber-400 shadow-md shadow-amber-500/20 flex items-center space-x-2">
+              <i data-lucide="car" class="w-4 h-4"></i>
+              <span>CARS &amp; SUVs</span>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+            </button>
+            <div id="nav-dropdown-cars-suvs" class="hidden absolute left-0 mt-2 w-72 sm:w-80 glass-panel rounded-2xl p-3 shadow-2xl border border-red-500/40 z-50 space-y-1">
+              <div class="px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-red-400 border-b border-slate-800 mb-1">
+                CARS &amp; SUVs Marketplace
+              </div>
+              <div class="grid grid-cols-2 gap-1 text-xs">
+                <button type="button" onclick="openVehicleCategory('all-cars')" class="text-left px-2.5 py-2 rounded-xl hover:bg-slate-800/90 text-slate-200 hover:text-white font-semibold">All Cars</button>
+                <button type="button" onclick="openVehicleCategory('all-suvs')" class="text-left px-2.5 py-2 rounded-xl hover:bg-slate-800/90 text-slate-200 hover:text-white font-semibold">All SUVs</button>
+                <button type="button" onclick="openVehicleCategory('new-cars')" class="text-left px-2.5 py-2 rounded-xl hover:bg-slate-800/90 text-emerald-300 hover:text-white font-semibold">New Cars</button>
+                <button type="button" onclick="openVehicleCategory('new-suvs')" class="text-left px-2.5 py-2 rounded-xl hover:bg-slate-800/90 text-emerald-300 hover:text-white font-semibold">New SUVs</button>
+                <button type="button" onclick="openVehicleCategory('used-cars')" class="text-left px-2.5 py-2 rounded-xl hover:bg-slate-800/90 text-orange-300 hover:text-white font-semibold">Used Cars</button>
+                <button type="button" onclick="openVehicleCategory('used-suvs')" class="text-left px-2.5 py-2 rounded-xl hover:bg-slate-800/90 text-orange-300 hover:text-white font-semibold">Used SUVs</button>
+                <button type="button" onclick="openSellVehicleMode('Car')" class="text-left px-2.5 py-2 rounded-xl bg-red-600/15 hover:bg-red-600 text-red-300 hover:text-white font-bold">Sell Your Car</button>
+                <button type="button" onclick="openSellVehicleMode('SUV')" class="text-left px-2.5 py-2 rounded-xl bg-red-600/15 hover:bg-red-600 text-red-300 hover:text-white font-bold">Sell Your SUV</button>
+              </div>
+              <button type="button" onclick="closeAllPrimaryNavDropdowns(); switchView('dealers-directory')" class="w-full text-left px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 text-xs font-extrabold border border-slate-800 flex items-center justify-between">
+                <span>Find a Dealer (Verified Showrooms)</span>
+                <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-400"></i>
+              </button>
+              <div class="pt-1.5 mt-1 border-t border-slate-800 grid grid-cols-2 gap-1 text-[11px] text-slate-400">
+                <button type="button" onclick="closeAllPrimaryNavDropdowns(); switchView('become-dealer')" class="text-left px-2 py-1.5 rounded-lg hover:bg-slate-800 hover:text-amber-300 font-semibold">Seller Application (KYC)</button>
+                <button type="button" onclick="closeAllPrimaryNavDropdowns(); setPortalRole('dealer')" class="text-left px-2 py-1.5 rounded-lg hover:bg-slate-800 hover:text-white font-semibold">Dealer Dashboard</button>
+                <button type="button" onclick="openVehiclesCompareView()" class="text-left px-2 py-1.5 rounded-lg hover:bg-slate-800 hover:text-cyan-300 font-semibold">Compare Vehicles</button>
+                <button type="button" onclick="closeAllPrimaryNavDropdowns(); switchView('financing')" class="text-left px-2 py-1.5 rounded-lg hover:bg-slate-800 hover:text-cyan-300 font-semibold">Auto Financing</button>
+                <button type="button" onclick="closeAllPrimaryNavDropdowns(); switchView('gallery')" class="text-left px-2 py-1.5 rounded-lg hover:bg-slate-800 hover:text-white font-semibold">Showroom Gallery</button>
+                <button type="button" onclick="closeAllPrimaryNavDropdowns(); switchView('blogs')" class="text-left px-2 py-1.5 rounded-lg hover:bg-slate-800 hover:text-sky-300 font-semibold">Car Blogs &amp; News</button>
+                <button type="button" onclick="closeAllPrimaryNavDropdowns(); switchView('youtube')" class="text-left px-2 py-1.5 rounded-lg hover:bg-slate-800 hover:text-rose-400 font-semibold">YouTube Reviews</button>
+                <button type="button" onclick="closeAllPrimaryNavDropdowns(); switchView('browse-more')" class="text-left px-2 py-1.5 rounded-lg hover:bg-slate-800 hover:text-white font-semibold">Browse More</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- PRIMARY HEADER 2: SPARE PARTS -->
+          <div class="relative">
+            <button id="nav-btn-parts" type="button" onclick="togglePrimaryNavDropdown('nav-dropdown-spare-parts', event)" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-black uppercase tracking-wider transition-all text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-700 flex items-center space-x-2">
+              <i data-lucide="wrench" class="w-4 h-4 text-amber-400"></i>
+              <span>SPARE PARTS</span>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+            </button>
+            <div id="nav-dropdown-spare-parts" class="hidden absolute left-0 mt-2 w-72 sm:w-80 glass-panel rounded-2xl p-3 shadow-2xl border border-amber-500/40 z-50 space-y-1">
+              <div class="px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-amber-400 border-b border-slate-800 mb-1">
+                Car &amp; SUV Spare Parts Marketplace
+              </div>
+              <div class="grid grid-cols-2 gap-1 text-xs">
+                <button type="button" onclick="openSparePartsPreset('all')" class="text-left px-2.5 py-2 rounded-xl hover:bg-slate-800/90 text-white font-bold col-span-2 bg-slate-900">All Spare Parts</button>
+                <button type="button" onclick="openSparePartsPreset('car-parts')" class="text-left px-2.5 py-2 rounded-xl hover:bg-slate-800/90 text-slate-200 hover:text-white font-semibold">Car Spare Parts</button>
+                <button type="button" onclick="openSparePartsPreset('suv-parts')" class="text-left px-2.5 py-2 rounded-xl hover:bg-slate-800/90 text-slate-200 hover:text-white font-semibold">SUV Spare Parts</button>
+                <button type="button" onclick="openSparePartsPreset('new-parts')" class="text-left px-2.5 py-2 rounded-xl hover:bg-slate-800/90 text-emerald-300 hover:text-white font-semibold">New Spare Parts</button>
+                <button type="button" onclick="openSparePartsPreset('used-parts')" class="text-left px-2.5 py-2 rounded-xl hover:bg-slate-800/90 text-orange-300 hover:text-white font-semibold">Used Spare Parts</button>
+                <button type="button" onclick="openSparePartsPreset('genuine-parts')" class="text-left px-2.5 py-2 rounded-xl hover:bg-slate-800/90 text-amber-300 hover:text-white font-bold col-span-2">Genuine &amp; Original Parts</button>
+                <button type="button" onclick="openSparePartsPreset('sell-car-parts')" class="text-left px-2.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 font-bold">Sell Car Spare Parts</button>
+                <button type="button" onclick="openSparePartsPreset('sell-suv-parts')" class="text-left px-2.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 font-bold">Sell SUV Spare Parts</button>
+              </div>
+              <button type="button" onclick="openSparePartsPreset('sellers')" class="w-full text-left px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-emerald-300 text-xs font-extrabold border border-slate-800 flex items-center justify-between">
+                <span>Find Verified Spare Parts Sellers</span>
+                <i data-lucide="badge-check" class="w-3.5 h-3.5 text-emerald-400"></i>
+              </button>
+              <div class="pt-1.5 mt-1 border-t border-slate-800 grid grid-cols-2 gap-1 text-[11px] text-slate-400">
+                <button type="button" onclick="openComparePartsModal(); closeAllPrimaryNavDropdowns()" class="text-left px-2 py-1.5 rounded-lg hover:bg-slate-800 hover:text-cyan-300 font-semibold">Compare Spare Parts</button>
+                <button type="button" onclick="closeAllPrimaryNavDropdowns(); openPartOrdersModal()" class="text-left px-2 py-1.5 rounded-lg hover:bg-slate-800 hover:text-emerald-300 font-semibold">Track Part Orders</button>
+                <button type="button" onclick="closeAllPrimaryNavDropdowns(); openPartsSellerPortalEntry()" class="text-left px-2 py-1.5 rounded-lg hover:bg-slate-800 hover:text-amber-300 font-semibold">Parts Seller Dashboard</button>
+                <button type="button" onclick="closeAllPrimaryNavDropdowns(); openPartsPolicyModal()" class="text-left px-2 py-1.5 rounded-lg hover:bg-slate-800 hover:text-sky-300 font-semibold">Escrow &amp; 193 Policy</button>
+              </div>
+            </div>
+          </div>
+
+        </nav>
+
+        <!-- Account, Application Tracker & Owner Admin Quick Controls -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="openApplicationTrackerModal()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-sky-300 hover:bg-sky-500/15 border border-sky-500/30 transition-colors flex items-center space-x-1">
+            <i data-lucide="file-check-2" class="w-3.5 h-3.5"></i>
+            <span>Track Application</span>
+          </button>
+          <button id="nav-btn-buyer-account" onclick="switchView('buyer-account')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-emerald-400 hover:bg-emerald-500/10 border border-emerald-500/30 transition-colors flex items-center space-x-1">
+            <i data-lucide="user-plus" class="w-3.5 h-3.5 text-emerald-400"></i>
+            <span id="buyer-account-nav-label">Buyer Account</span>
+          </button>
+          <button id="nav-btn-portal" onclick="setPortalRole('dealer')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white hover:bg-slate-800/50 transition-colors flex items-center space-x-1">
+            <i data-lucide="briefcase" class="w-3.5 h-3.5 text-purple-400"></i>
+            <span>Dealer Portal</span>
+          </button>
+          <button id="nav-btn-favorites" onclick="openFavoritesModal()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white hover:bg-slate-800/50 transition-colors flex items-center space-x-1">
+            <i data-lucide="heart" class="w-3.5 h-3.5 text-rose-500"></i>
+            <span>Saved (<span id="saved-favorites-count">0</span>)</span>
+          </button>
+          <button id="nav-btn-owner-desk" onclick="openOwnerConsole()" class="flex px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-rose-400 hover:bg-rose-500/10 border border-rose-500/30 items-center space-x-1">
+            <i id="nav-owner-desk-icon" data-lucide="shield" class="w-3.5 h-3.5 text-rose-400"></i>
+            <span id="nav-owner-desk-label">Admin</span>
+            <span id="owner-pending-requests-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white">0</span>
+          </button>
+          <button id="nav-btn-showroom-owners-pk" onclick="openShowroomOwnersPKPage()" class="hidden px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-amber-400 border border-amber-500/30 items-center space-x-1">
+            <span>Showroom Owners PK</span>
+          </button>
+          <button id="nav-btn-owner-logout" onclick="logoutAdminConsole()" class="hidden px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-red-400 border border-red-500/40 items-center space-x-1">
+            <span>Logout Admin</span>
+          </button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -820,6 +845,38 @@
           </div>
         </div>
       </section>
+      <section id="vehicles-category-hub-strip" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+        <div class="glass-panel p-4 sm:p-5 rounded-3xl border border-red-500/25 space-y-3">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <span class="text-[10px] font-black uppercase tracking-widest text-red-400">Marketplace 1 &bull; Cars &amp; SUVs Hub</span>
+              <h2 class="text-lg sm:text-xl font-extrabold text-white heading-font">Browse Cars &amp; SUVs by Category</h2>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="openVehiclesCompareView()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-cyan-500/40 text-cyan-300 text-xs font-bold flex items-center space-x-1.5">
+                <i data-lucide="git-compare" class="w-3.5 h-3.5"></i>
+                <span>Compare Vehicles</span>
+              </button>
+              <button type="button" onclick="switchView('become-dealer')" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center space-x-1.5">
+                <i data-lucide="badge-check" class="w-3.5 h-3.5"></i>
+                <span>Digital Seller Application</span>
+              </button>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="openVehicleCategory('all', true)" data-veh-cat="all" class="veh-cat-pill px-3.5 py-2 rounded-xl text-xs font-extrabold bg-red-600 text-white shadow-md shadow-red-600/25 transition-colors">All Vehicles</button>
+            <button type="button" onclick="openVehicleCategory('new-cars', true)" data-veh-cat="new-cars" class="veh-cat-pill px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900/90 text-slate-300 border border-slate-800 hover:border-red-500/40 transition-colors">New Cars</button>
+            <button type="button" onclick="openVehicleCategory('used-cars', true)" data-veh-cat="used-cars" class="veh-cat-pill px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900/90 text-slate-300 border border-slate-800 hover:border-red-500/40 transition-colors">Used Cars</button>
+            <button type="button" onclick="openVehicleCategory('new-suvs', true)" data-veh-cat="new-suvs" class="veh-cat-pill px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900/90 text-slate-300 border border-slate-800 hover:border-red-500/40 transition-colors">New SUVs</button>
+            <button type="button" onclick="openVehicleCategory('used-suvs', true)" data-veh-cat="used-suvs" class="veh-cat-pill px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900/90 text-slate-300 border border-slate-800 hover:border-red-500/40 transition-colors">Used SUVs</button>
+            <button type="button" onclick="openVehicleCategory('all-cars', true)" data-veh-cat="all-cars" class="veh-cat-pill px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900/90 text-slate-300 border border-slate-800 hover:border-red-500/40 transition-colors">Cars for Sale</button>
+            <button type="button" onclick="openVehicleCategory('all-suvs', true)" data-veh-cat="all-suvs" class="veh-cat-pill px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900/90 text-slate-300 border border-slate-800 hover:border-red-500/40 transition-colors">SUVs for Sale</button>
+            <button type="button" onclick="openVehicleCategory('featured', true)" data-veh-cat="featured" class="veh-cat-pill px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900/90 text-slate-300 border border-slate-800 hover:border-red-500/40 transition-colors">Featured Vehicles</button>
+            <button type="button" onclick="openVehicleCategory('dealer', true)" data-veh-cat="dealer" class="veh-cat-pill px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900/90 text-slate-300 border border-slate-800 hover:border-red-500/40 transition-colors">Dealer Listings</button>
+            <button type="button" onclick="openVehicleCategory('private', true)" data-veh-cat="private" class="veh-cat-pill px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900/90 text-slate-300 border border-slate-800 hover:border-red-500/40 transition-colors">Private Seller Listings</button>
+          </div>
+        </div>
+      </section>
       <section id="inventory-showcase-section" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
           
@@ -1223,15 +1280,31 @@
           </div>
         </div>
 
-        <!-- Category Pills (Car & SUV Categories) -->
+        <!-- Category Pills (Complete Car & SUV Spare Parts Taxonomy) -->
         <div class="glass-panel p-3.5 rounded-2xl border border-slate-800 flex flex-wrap items-center gap-2" id="parts-category-filters">
-          <button onclick="filterPartsByCategory('all')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 shadow-sm" data-category="all">All Categories</button>
+          <button onclick="openSparePartsPreset('all')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 shadow-sm" data-category="all">All Spare Parts</button>
+          <button onclick="openSparePartsPreset('car-parts')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="car-parts">Car Spare Parts</button>
+          <button onclick="openSparePartsPreset('suv-parts')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="suv-parts">SUV Spare Parts</button>
           <button onclick="filterPartsByCategory('Engine & Mechanical')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="Engine & Mechanical">Engine &amp; Mechanical</button>
+          <button onclick="filterPartsByCategory('Body, Bumpers & Exterior')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="Body, Bumpers & Exterior">Body Parts</button>
+          <button onclick="filterPartsByCategory('Electrical, Lights & Sensors')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="Electrical, Lights & Sensors">Electrical &amp; Electronic</button>
+          <button onclick="filterPartsByCategory('Interior & Exterior Accessories')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="Interior & Exterior Accessories">Interior &amp; Accessories</button>
+          <button onclick="filterPartsByCategory('Tires, Alloys & 4x4')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="Tires, Alloys & 4x4">Tyres &amp; Wheels</button>
           <button onclick="filterPartsByCategory('Brakes & Suspension')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="Brakes & Suspension">Brakes &amp; Suspension</button>
-          <button onclick="filterPartsByCategory('Body, Bumpers & Exterior')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="Body, Bumpers & Exterior">Body &amp; Exterior</button>
-          <button onclick="filterPartsByCategory('Electrical, Lights & Sensors')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="Electrical, Lights & Sensors">Electrical &amp; Lights</button>
-          <button onclick="filterPartsByCategory('Tires, Alloys & 4x4')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="Tires, Alloys & 4x4">Tires &amp; Alloys</button>
-          <button onclick="filterPartsByCategory('SUV Off-Road & 4x4 Upgrades')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="SUV Off-Road & 4x4 Upgrades">SUV Off-Road &amp; 4x4</button>
+          <button onclick="openSparePartsPreset('new-parts')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-emerald-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="new-parts">New Spare Parts</button>
+          <button onclick="openSparePartsPreset('used-parts')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-orange-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="used-parts">Used Spare Parts</button>
+          <button onclick="openSparePartsPreset('genuine-parts')" class="parts-cat-btn px-3 py-1.5 rounded-xl text-xs font-medium text-amber-300 hover:text-white hover:bg-slate-800 transition-colors" data-category="genuine-parts">Genuine &amp; Original Parts</button>
+        </div>
+
+        <!-- Compare Parts Selection Strip -->
+        <div id="parts-compare-bar" class="hidden glass-panel p-3.5 rounded-2xl border border-cyan-500/40 flex flex-wrap items-center justify-between gap-3">
+          <div class="text-xs text-cyan-200 font-bold">
+            Selected <span id="parts-compare-count">0</span> spare part(s) for side-by-side comparison (max 3).
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="openComparePartsModal()" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs">Compare Selected Parts</button>
+            <button type="button" onclick="digitalAppsState.comparePartIds=[]; updateComparePartsFloatingBar(); renderSpareParts();" class="px-3 py-2 rounded-xl bg-slate-900 text-slate-300 text-xs font-bold border border-slate-700">Clear</button>
+          </div>
         </div>
 
         <!-- Detailed Fitment, Condition, Price & Location Filter Panel -->
@@ -1374,7 +1447,7 @@
         <div class="text-center max-w-3xl mx-auto mb-12">
           <div class="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-semibold uppercase tracking-wider mb-4">
             <i data-lucide="badge-dollar-sign" class="w-4 h-4"></i>
-            <span>Top Dollar Certified Offers</span>
+            <span id="sell-vehicle-type-badge">Top Dollar Certified Offers</span>
           </div>
           <h2 class="text-3xl sm:text-4xl font-extrabold text-white heading-font">
             Sell or Trade-In Your Vehicle with <span class="text-amber-400">Desi Hood Cars</span>
@@ -1866,50 +1939,79 @@
         <div class="glass-panel p-6 sm:p-10 rounded-3xl border border-slate-700/80 shadow-2xl">
           <form id="dealer-registration-form" onsubmit="handleDealerRegistration(event)" class="space-y-6">
             
-            <!-- Section 1: Business Identity -->
+            <!-- Section 1: Business & Identity Verification -->
             <div>
               <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400 mb-4 flex items-center space-x-2">
                 <i data-lucide="store" class="w-4 h-4"></i>
-                <span>1. Dealership Business Information</span>
+                <span>1. Digital Seller Identity &amp; Account Type</span>
               </h3>
               
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Dealership Name *</label>
-                  <input type="text" id="reg-dealer-name" required placeholder="e.g. Raza Motors & Supercars" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+                  <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Seller Account Type *</label>
+                  <select id="reg-seller-type" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+                    <option value="Showroom">Authorized Car / SUV Showroom</option>
+                    <option value="Dealer">Certified Vehicle Dealer</option>
+                    <option value="Individual">Individual Private Seller</option>
+                  </select>
                 </div>
                 <div>
-                  <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Owner / Representative Name *</label>
-                  <input type="text" id="reg-owner-name" required placeholder="e.g. Ahmad Raza" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+                  <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Showroom / Seller Display Name *</label>
+                  <input type="text" id="reg-dealer-name" required placeholder="e.g. Raza Motors or Ahmad Private Garage" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Full Legal Name *</label>
+                  <input type="text" id="reg-owner-name" required placeholder="Full legal name as on CNIC" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Father's Name *</label>
+                  <input type="text" id="reg-father-name" required placeholder="Father's full name" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">CNIC / Identity Card Number (Private — Masked) *</label>
+                  <input type="text" id="reg-cnic" required placeholder="e.g. 35202-1234567-1" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Bank Account / IBAN (Optional)</label>
+                  <input type="text" id="reg-bank-details" placeholder="Bank Name & Account / IBAN (Private)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
                 </div>
               </div>
             </div>
 
-            <!-- Section 2: Contact & WhatsApp Numbers -->
+            <!-- Section 2: Contact & Mandatory Mobile OTP Verification -->
             <div>
               <h3 class="text-sm font-bold uppercase tracking-wider text-blue-400 mb-4 flex items-center space-x-2">
                 <i data-lucide="phone-call" class="w-4 h-4"></i>
-                <span>2. Phone & WhatsApp Contact Details</span>
+                <span>2. Mobile OTP, WhatsApp &amp; Email Details</span>
               </h3>
 
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-3">
                 <div>
-                  <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Official Phone Number *</label>
-                  <input type="tel" id="reg-phone" required placeholder="+1 (555) 019-8231" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-blue-500">
+                  <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Mobile Number *</label>
+                  <div class="flex gap-1.5">
+                    <input type="tel" id="reg-phone" required placeholder="+923001234567" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-blue-500">
+                    <button type="button" id="reg-otp-btn" onclick="sendDigitalMobileOtp('vehOtp','reg-phone','reg-otp-status','reg-otp-row','reg-otp-btn')" class="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-black whitespace-nowrap">Send OTP</button>
+                  </div>
                 </div>
                 <div>
                   <label class="block text-xs font-semibold text-slate-300 uppercase mb-1 flex items-center space-x-1">
                     <i data-lucide="message-circle" class="w-3.5 h-3.5 text-emerald-400"></i>
                     <span>WhatsApp Number *</span>
                   </label>
-                  <input type="tel" id="reg-whatsapp" required placeholder="+1 (555) 019-8231" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500">
-                  <span class="text-[10px] text-emerald-400/80 mt-1 block">Buyers can click to chat with you on WhatsApp</span>
+                  <input type="tel" id="reg-whatsapp" required placeholder="+923001234567" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500">
                 </div>
                 <div>
-                  <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Business Email *</label>
-                  <input type="email" id="reg-email" required placeholder="sales@razamotors.com" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-blue-500">
+                  <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Email Address *</label>
+                  <input type="email" id="reg-email" required placeholder="seller@example.com" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-blue-500">
                 </div>
               </div>
+
+              <div id="reg-otp-status" class="hidden p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 mb-2"></div>
+              <div id="reg-otp-row" class="hidden flex gap-2 max-w-sm">
+                <input type="text" id="reg-otp-code" maxlength="6" placeholder="Enter 6-digit OTP" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono">
+                <button type="button" onclick="verifyDigitalMobileOtp('vehOtp','reg-phone','reg-otp-code','reg-otp-badge')" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-black">Verify OTP</button>
+              </div>
+              <div id="reg-otp-badge" class="hidden text-xs text-emerald-400 font-bold mt-1">Mobile Number Verified via OTP</div>
             </div>
 
             <!-- Section 3: Location (Country, City, Full Address) -->
@@ -1940,15 +2042,48 @@
               </div>
             </div>
 
-            <!-- Section 4: Brand Logo & Description -->
+            <!-- Section 4: Private Verification Documents (CNIC, Vehicle Reg Book, Ownership & Transfer Docs) -->
             <div>
               <h3 class="text-sm font-bold uppercase tracking-wider text-purple-400 mb-4 flex items-center space-x-2">
-                <i data-lucide="image" class="w-4 h-4"></i>
-                <span>4. Dealership Profile & Logo</span>
+                <i data-lucide="file-check" class="w-4 h-4"></i>
+                <span>4. Identity &amp; Vehicle Ownership Documents (PDF, JPG, PNG — Strictly Private)</span>
               </h3>
 
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-4">
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <label class="block text-[11px] font-bold text-slate-200 uppercase mb-1">CNIC Front Upload *</label>
+                  <input type="file" id="reg-cnic-front" accept=".pdf,image/jpeg,image/png,image/*" onchange="handleDigitalDocumentUpload(this,'vehCnicFront','reg-prev-cnic-front')" class="w-full text-[11px] text-slate-300">
+                  <div id="reg-prev-cnic-front" class="hidden mt-2 flex flex-wrap gap-1"></div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <label class="block text-[11px] font-bold text-slate-200 uppercase mb-1">CNIC Back Upload *</label>
+                  <input type="file" id="reg-cnic-back" accept=".pdf,image/jpeg,image/png,image/*" onchange="handleDigitalDocumentUpload(this,'vehCnicBack','reg-prev-cnic-back')" class="w-full text-[11px] text-slate-300">
+                  <div id="reg-prev-cnic-back" class="hidden mt-2 flex flex-wrap gap-1"></div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <label class="block text-[11px] font-bold text-slate-200 uppercase mb-1">Vehicle Registration Book / Smart Card *</label>
+                  <input type="file" id="reg-vehicle-book" accept=".pdf,image/jpeg,image/png,image/*" onchange="handleDigitalDocumentUpload(this,'vehRegBook','reg-prev-reg-book')" class="w-full text-[11px] text-slate-300">
+                  <div id="reg-prev-reg-book" class="hidden mt-2 flex flex-wrap gap-1"></div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <label class="block text-[11px] font-bold text-slate-200 uppercase mb-1">Vehicle Ownership Certificate *</label>
+                  <input type="file" id="reg-ownership-cert" accept=".pdf,image/jpeg,image/png,image/*" onchange="handleDigitalDocumentUpload(this,'vehOwnershipCert','reg-prev-ownership')" class="w-full text-[11px] text-slate-300">
+                  <div id="reg-prev-ownership" class="hidden mt-2 flex flex-wrap gap-1"></div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <label class="block text-[11px] font-bold text-slate-200 uppercase mb-1">Transfer Documents (If Applicable)</label>
+                  <input type="file" id="reg-transfer-doc" accept=".pdf,image/jpeg,image/png,image/*" onchange="handleDigitalDocumentUpload(this,'vehTransferDoc','reg-prev-transfer')" class="w-full text-[11px] text-slate-300">
+                  <div id="reg-prev-transfer" class="hidden mt-2 flex flex-wrap gap-1"></div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <label class="block text-[11px] font-bold text-slate-200 uppercase mb-1">Vehicle Photos &amp; Supporting Docs</label>
+                  <input type="file" id="reg-supporting-docs" accept=".pdf,image/jpeg,image/png,image/*" multiple onchange="handleDigitalDocumentUpload(this,'vehSupportingDocs','reg-prev-supporting',true)" class="w-full text-[11px] text-slate-300">
+                  <div id="reg-prev-supporting" class="hidden mt-2 flex flex-wrap gap-1"></div>
+                </div>
+              </div>
+
               <div class="mb-4">
-                <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Showroom Logo or Photo URL</label>
+                <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Showroom Logo or Profile Photo URL</label>
                 <div class="flex gap-2">
                   <input type="url" id="reg-avatar" placeholder="https://images.unsplash.com/..." class="flex-grow bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-purple-500">
                   <button type="button" onclick="assignAutoDealerAvatar()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-medium whitespace-nowrap">
@@ -1958,8 +2093,8 @@
               </div>
 
               <div>
-                <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Dealership Bio & Specialties</label>
-                <textarea id="reg-bio" rows="3" placeholder="Tell buyers about your showroom history, vehicle specialties, warranty policies, and services..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-purple-500"></textarea>
+                <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Seller / Showroom Bio &amp; Specialties</label>
+                <textarea id="reg-bio" rows="3" placeholder="Tell buyers about your dealership or private vehicle history and warranty policies..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-purple-500"></textarea>
               </div>
             </div>
 
@@ -1999,13 +2134,19 @@
               <div id="reg-error-banner" class="hidden p-3 rounded-xl bg-rose-950/70 border border-rose-500/50 text-xs text-rose-200 font-semibold"></div>
             </div>
 
+            <!-- Privacy & Consent Gate -->
+            <label class="flex items-start space-x-2.5 text-xs text-slate-300 cursor-pointer p-3.5 rounded-xl bg-slate-950/80 border border-emerald-500/30">
+              <input type="checkbox" id="reg-privacy-consent" required class="mt-0.5 rounded border-slate-600 text-emerald-500 focus:ring-emerald-500">
+              <span>I consent to Desi Hood Cars securely collecting and reviewing my CNIC, vehicle registration book, ownership documents, and mobile OTP strictly for anti-fraud seller verification. Private documents, CNIC numbers, residential addresses, and bank details will never be shown publicly.</span>
+            </label>
+
             <!-- Submit Button -->
             <div class="pt-4 border-t border-slate-800">
               <button type="submit" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 hover:from-amber-400 hover:to-amber-600 text-slate-950 font-extrabold text-sm uppercase tracking-wider transition-all shadow-xl shadow-amber-500/25 flex items-center justify-center space-x-2">
                 <i data-lucide="send" class="w-5 h-5"></i>
-                <span>Submit Dealer Profile to Owner Request Box</span>
+                <span>Submit Digital Seller Application (Generates Application ID)</span>
               </button>
-              <p class="text-center text-[11px] text-slate-500 mt-2">All submitted showroom details go straight to Owner AHMAD RAZA's Dealer Request Box for Approval or Rejection.</p>
+              <p class="text-center text-[11px] text-slate-500 mt-2">Unique Application ID generated automatically. Publishing vehicles remains blocked until Owner Admin verifies your identity &amp; ownership documents.</p>
             </div>
 
           </form>
@@ -2587,6 +2728,10 @@
                   <input type="text" id="buyer-reg-name" required placeholder="e.g. Ali Hassan Khan" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500">
                 </div>
                 <div>
+                  <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Father's Name *</label>
+                  <input type="text" id="buyer-reg-father-name" required placeholder="Father's full name" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+                </div>
+                <div>
                   <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Username / Handle *</label>
                   <input type="text" id="buyer-reg-username" required placeholder="e.g. alihassan99" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500">
                 </div>
@@ -2594,8 +2739,8 @@
                   <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Date of Birth *</label>
                   <input type="date" id="buyer-reg-dob" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500">
                 </div>
-                <div>
-                  <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">National ID / CNIC / Passport # *</label>
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">CNIC / National ID # (Where Required — Strictly Private) *</label>
                   <input type="text" id="buyer-reg-id-number" required placeholder="e.g. 35202-1234567-1 or Passport #" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500">
                 </div>
               </div>
@@ -2605,16 +2750,19 @@
             <div>
               <h3 class="text-sm font-bold uppercase tracking-wider text-sky-400 mb-4 flex items-center space-x-2">
                 <i data-lucide="phone-call" class="w-4 h-4"></i>
-                <span>2. Contact &amp; Verification</span>
+                <span>2. Contact &amp; Mobile OTP Verification</span>
               </h3>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-3">
                 <div>
                   <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Email Address *</label>
                   <input type="email" id="buyer-reg-email" required placeholder="buyer@example.com" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-sky-500">
                 </div>
                 <div>
-                  <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Phone Number *</label>
-                  <input type="tel" id="buyer-reg-phone" required placeholder="+92 300 1234567" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-sky-500">
+                  <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Mobile Number *</label>
+                  <div class="flex gap-1.5">
+                    <input type="tel" id="buyer-reg-phone" required placeholder="+92 300 1234567" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-sky-500">
+                    <button type="button" id="buyer-send-otp-btn" onclick="sendDigitalMobileOtp('buyerOtp','buyer-reg-phone','buyer-otp-status','buyer-otp-verify-row','buyer-send-otp-btn')" class="px-2.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-black whitespace-nowrap">OTP</button>
+                  </div>
                 </div>
                 <div>
                   <div class="flex items-center justify-between mb-1">
@@ -2624,6 +2772,12 @@
                   <input type="tel" id="buyer-reg-whatsapp" required placeholder="+92 300 1234567" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500">
                 </div>
               </div>
+              <div id="buyer-otp-status" class="hidden p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 mb-2"></div>
+              <div id="buyer-otp-verify-row" class="hidden flex gap-2 max-w-sm">
+                <input type="text" id="buyer-otp-code" maxlength="6" placeholder="Enter 6-digit OTP" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono">
+                <button type="button" onclick="verifyDigitalMobileOtp('buyerOtp','buyer-reg-phone','buyer-otp-code','buyer-otp-verified-badge')" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-black">Verify OTP</button>
+              </div>
+              <div id="buyer-otp-verified-badge" class="hidden text-xs text-emerald-400 font-bold mt-1">Buyer Mobile Number Verified via OTP</div>
             </div>
 
             <!-- Section 3: Location & Address -->
@@ -2715,6 +2869,10 @@
                     <option value="Trade-In + Cash">Trade-In + Cash</option>
                   </select>
                 </div>
+              </div>
+              <div class="mt-4">
+                <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Interested Vehicle or Spare Parts Details *</label>
+                <input type="text" id="buyer-reg-interest" placeholder="e.g. Toyota Fortuner Legender 2024 or OEM LED Headlights / Brake Pads" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-500">
               </div>
             </div>
 
@@ -4337,11 +4495,16 @@
             <img id="ps-shop-photo-preview" class="hidden mt-2 h-24 w-full rounded-xl object-cover border border-slate-700">
           </div>
           <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
-            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">CNIC / Business Registration Doc Photo *</label>
-            <input type="file" id="ps-reg-doc-photo" accept="image/*" onchange="handleSellerPhotoUpload(this, 'docPhotoData', 'ps-doc-photo-preview')" class="w-full text-[11px] text-slate-300">
+            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">CNIC / Business Registration Doc Photo (PDF/JPG/PNG) *</label>
+            <input type="file" id="ps-reg-doc-photo" accept=".pdf,image/jpeg,image/png,image/*" onchange="handleSellerPhotoUpload(this, 'docPhotoData', 'ps-doc-photo-preview')" class="w-full text-[11px] text-slate-300">
             <img id="ps-doc-photo-preview" class="hidden mt-2 h-24 w-full rounded-xl object-cover border border-slate-700">
           </div>
         </div>
+
+        <label class="flex items-start space-x-2 text-[11px] text-slate-300 cursor-pointer p-3 rounded-xl bg-slate-950 border border-emerald-500/30">
+          <input type="checkbox" id="ps-reg-privacy-consent" required checked class="mt-0.5 rounded border-slate-600 text-emerald-500">
+          <span>I consent to privacy-protected verification of my CNIC, shop photos, and mobile OTP. Private documents &amp; CNIC numbers are never displayed publicly.</span>
+        </label>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
@@ -4392,7 +4555,8 @@
               <option value="Brakes & Suspension">Brakes &amp; Suspension</option>
               <option value="Body, Bumpers & Exterior">Body, Bumpers &amp; Exterior</option>
               <option value="Electrical, Lights & Sensors">Electrical, Lights &amp; Sensors</option>
-              <option value="Tires, Alloys & 4x4">Tires, Alloys &amp; 4x4</option>
+              <option value="Interior & Exterior Accessories">Interior &amp; Exterior Accessories</option>
+              <option value="Tires, Alloys & 4x4">Tyres, Alloys &amp; 4x4</option>
               <option value="SUV Off-Road & 4x4 Upgrades">SUV Off-Road &amp; 4x4 Upgrades</option>
             </select>
           </div>
@@ -4564,6 +4728,43 @@
         <i data-lucide="x" class="w-6 h-6"></i>
       </button>
       <div id="part-receipt-modal-content"></div>
+    </div>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- MODAL: COMPARE SPARE PARTS SIDE BY SIDE        -->
+  <!-- ============================================== -->
+  <div id="modal-compare-parts" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 modal-backdrop">
+    <div class="bg-slate-900 border border-cyan-500/40 rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto modal-content shadow-2xl relative p-6 sm:p-8">
+      <button onclick="closeModal('modal-compare-parts')" class="absolute top-5 right-5 text-slate-400 hover:text-white">
+        <i data-lucide="x" class="w-6 h-6"></i>
+      </button>
+      <div class="mb-4">
+        <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">Side-by-Side Comparison</span>
+        <h3 class="text-xl font-extrabold text-white heading-font mt-0.5">Compare Car &amp; SUV Spare Parts</h3>
+      </div>
+      <div id="compare-parts-modal-content"></div>
+    </div>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- MODAL: DIGITAL APPLICATION STATUS TRACKER      -->
+  <!-- ============================================== -->
+  <div id="modal-app-status-tracker" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 modal-backdrop">
+    <div class="bg-slate-900 border border-sky-500/40 rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto modal-content shadow-2xl relative p-6 sm:p-8">
+      <button onclick="closeModal('modal-app-status-tracker')" class="absolute top-5 right-5 text-slate-400 hover:text-white">
+        <i data-lucide="x" class="w-6 h-6"></i>
+      </button>
+      <div class="mb-5">
+        <span class="text-xs font-bold uppercase tracking-wider text-sky-400">Digital Verification Dashboard</span>
+        <h3 class="text-xl font-extrabold text-white heading-font mt-0.5">Track Seller / Buyer Application Status</h3>
+        <p class="text-xs text-slate-400 mt-1">Search by Application ID (`APP-VEH-...`, `APP-BUY-...`, `APP-PRT-...`) or registered Email. Private CNIC &amp; documents remain masked.</p>
+      </div>
+      <div class="flex gap-2 mb-4">
+        <input type="text" id="app-tracker-search-input" oninput="searchDigitalApplicationStatus()" placeholder="Enter Application ID or Email address..." class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-sky-400">
+        <button type="button" onclick="searchDigitalApplicationStatus()" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs">Check Status</button>
+      </div>
+      <div id="app-tracker-results-list" class="space-y-3"></div>
     </div>
   </div>
 
@@ -5104,8 +5305,9 @@
   <script src="blogger-connect.js"></script>
   <script src="facebook-connect.js?v=3"></script>
   <script src="dealer-auth.js?v=3"></script>
-  <script src="spare-parts-marketplace.js?v=3"></script>
-  <script src="app.js?v=5"></script>
+  <script src="spare-parts-marketplace.js?v=4"></script>
+  <script src="digital-applications.js?v=1"></script>
+  <script src="app.js?v=6"></script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {
       lucide.createIcons();

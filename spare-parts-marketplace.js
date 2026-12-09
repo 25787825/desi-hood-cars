@@ -495,7 +495,16 @@ function renderSpareParts() {
     if (seller && (seller.status === 'suspended' || seller.status === 'rejected')) return false;
     if (part.moderationStatus === 'flagged' || part.moderationStatus === 'rejected') return false;
     if (country !== 'ALL' && (part.country || 'US') !== country) return false;
-    if (category !== 'all' && part.category !== category) return false;
+    if (category !== 'all') {
+      const catLower = String(category).toLowerCase();
+      const pCat = String(part.category || '').toLowerCase();
+      const pText = `${pCat} ${part.name || ''} ${part.description || ''}`.toLowerCase();
+      if (catLower.includes('accessories')) {
+        if (!pText.includes('accessor') && !pText.includes('interior')) return false;
+      } else if (pCat !== catLower) {
+        return false;
+      }
+    }
     if (partsMarketState.showcaseMode === 'featured' && !part.featured) return false;
     if (vehicleFilter !== 'all') {
       const vt = String(part.vehicleType || 'Car & SUV').toLowerCase();
@@ -624,9 +633,14 @@ function renderSpareParts() {
               <span>Buy Now</span>
             </button>
           </div>
-          <button type="button" onclick="openPartDetailModal('${partsEsc(part.id)}')" class="w-full py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 text-[11px] font-semibold border border-slate-800 transition-colors">
-            Inspect Fitment, Seller Proof &amp; Reviews
-          </button>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="openPartDetailModal('${partsEsc(part.id)}')" class="py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 text-[11px] font-semibold border border-slate-800 transition-colors">
+              Specs &amp; Proof
+            </button>
+            <button type="button" onclick="toggleComparePart('${partsEsc(part.id)}')" class="py-1.5 rounded-lg ${(typeof digitalAppsState !== 'undefined' && digitalAppsState.comparePartIds.includes(part.id)) ? 'bg-cyan-500 text-slate-950 font-extrabold' : 'bg-slate-900 hover:bg-slate-800 text-cyan-300 border border-cyan-500/30 font-semibold'} text-[11px] transition-colors">
+              ${(typeof digitalAppsState !== 'undefined' && digitalAppsState.comparePartIds.includes(part.id)) ? 'Comparing ✓' : '+ Compare'}
+            </button>
+          </div>
         </div>
       </div>
     `;
@@ -2392,8 +2406,9 @@ function renderAdminPartsHub() {
             </div>
           </div>
           <div class="flex flex-wrap gap-2 shrink-0">
-            ${s.status === 'pending' ? `
+            ${(s.status === 'pending' || s.status === 'docs_requested') ? `
               <button type="button" onclick="adminReviewPartSeller('${partsEsc(s.id)}', 'approved')" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold">Approve &amp; Grant Official Badge</button>
+              <button type="button" onclick="adminReviewPartSeller('${partsEsc(s.id)}', 'docs_requested')" class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-slate-950 border border-sky-500/40 font-bold">Request Additional Docs</button>
               <button type="button" onclick="adminReviewPartSeller('${partsEsc(s.id)}', 'rejected')" class="px-3.5 py-2 rounded-xl bg-rose-600/25 hover:bg-rose-600 text-rose-200 border border-rose-500/40 font-bold">Reject</button>
             ` : s.status === 'approved' ? `
               <button type="button" onclick="adminReviewPartSeller('${partsEsc(s.id)}', 'suspended')" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold">Suspend &amp; Revoke Approval</button>
@@ -2584,8 +2599,11 @@ async function adminReviewPartSeller(sellerId, decision) {
   const seller = getPartSellerById(sellerId);
   if (!seller) return;
 
-  if (decision === 'rejected' || decision === 'suspended') {
-    const reason = prompt(`Enter reason for setting "${seller.businessName}" to ${decision}:`, decision === 'rejected' ? 'Incomplete CNIC or authorization documents.' : 'Suspended pending compliance/fraud investigation.');
+  if (decision === 'rejected' || decision === 'suspended' || decision === 'docs_requested') {
+    const defaultMsg = decision === 'docs_requested'
+      ? 'Please upload clearer CNIC / Shop Registration / Manufacturer Authorization PDF or photo.'
+      : (decision === 'rejected' ? 'Incomplete CNIC or authorization documents.' : 'Suspended pending compliance/fraud investigation.');
+    const reason = prompt(`Enter reason/note for setting "${seller.businessName}" to ${decision}:`, defaultMsg);
     if (reason === null) return;
     seller.rejectionReason = reason.trim();
   }

@@ -587,6 +587,36 @@ const INITIAL_PARTS = [
     rating: 4.7,
     reviewsCount: 8,
     description: "Original factory-paint tested SUV front bumper & tiger-nose grille assembly with intact sensor mounts and zero cracks."
+  },
+  {
+    id: "part-pk-acc-1",
+    sellerId: "psel-pk-lahore",
+    verifiedSeller: true,
+    country: "PK",
+    city: "Lahore",
+    sellerName: "Lahore Genuine Auto & SUV Spares",
+    sellerPhone: "+92 321 4567890",
+    sellerWhatsapp: "+923214567890",
+    vehicleType: "Car & SUV",
+    make: "Toyota",
+    model: "Land Cruiser Prado / Fortuner / Corolla",
+    yearFrom: 2018,
+    yearTo: 2026,
+    name: "Toyota Genuine All-Weather Cabin Floor & Trunk Liner Accessory Set",
+    category: "Interior & Exterior Accessories",
+    price: 85,
+    image: "https://images.unsplash.com/photo-1517524008697-84bbe3c3fd98?auto=format&fit=crop&w=800&q=80",
+    condition: "Brand New",
+    partNumber: "TOY-ACC-LINER-PRO",
+    compatibility: "Toyota Fortuner, Prado, Corolla Altis & Yaris (2018-2026)",
+    warranty: "1 Year Official Replacement Guarantee",
+    returnPolicy: "7-Day Verified Seller Return Policy",
+    moderationStatus: "approved",
+    featured: true,
+    inStock: 16,
+    rating: 4.9,
+    reviewsCount: 11,
+    description: "Custom laser-measured waterproof interior floor liners and cargo mat set with OEM retention clips."
   }
 ];
 

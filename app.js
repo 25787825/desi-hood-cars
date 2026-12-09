@@ -47,6 +47,8 @@ let appState = {
   globalCountryOverrides: {},
   globalSelectedCountryIso: null,
   globalServerCapabilities: null,
+  digitalApplications: [],
+  vehicleCategoryPreset: 'all',
   favorites: [],
   recentlyViewed: [],
   buyers: [],
@@ -384,7 +386,7 @@ function initStorage() {
     let parsedParts = storedParts ? JSON.parse(storedParts) : null;
     let parsedBlogs = storedBlogs ? JSON.parse(storedBlogs) : null;
 
-    const PARTS_CATALOG_VER = '2026-car-suv-193-v3';
+    const PARTS_CATALOG_VER = '2026-car-suv-193-v4';
     const storedPartsVer = localStorage.getItem('dhc_parts_catalog_ver');
     const needsSync = !parsedDealers || !parsedDealers.some(d => d.country === 'PK') ||
                       !parsedParts || !parsedParts.some(p => p.country === 'PK') ||
@@ -425,6 +427,8 @@ function initStorage() {
     appState.buyers = storedBuyers ? JSON.parse(storedBuyers) : [];
     appState.currentBuyerId = storedCurrentBuyer || null;
     appState.dealerRequests = storedDealerRequests ? JSON.parse(storedDealerRequests) : [];
+    const storedDigitalApps = localStorage.getItem('desihood_digital_applications');
+    appState.digitalApplications = storedDigitalApps ? JSON.parse(storedDigitalApps) : [];
     appState.isOwnerAuthenticated = sessionStorage.getItem('desihood_owner_auth') === 'true'
       || localStorage.getItem('desihood_owner_auth') === 'true';
 
@@ -471,6 +475,7 @@ function saveAllState() {
     localStorage.removeItem('desihood_current_buyer');
   }
   localStorage.setItem('desihood_dealer_requests', JSON.stringify(appState.dealerRequests));
+  localStorage.setItem('desihood_digital_applications', JSON.stringify(appState.digitalApplications || []));
 }
 
 // ==========================================
@@ -639,23 +644,24 @@ function updateSeoMetadata(viewName, customMeta = null) {
 // ==========================================
 function switchView(viewName, options = {}) {
   appState.currentView = viewName;
+  if (typeof closeAllPrimaryNavDropdowns === 'function') closeAllPrimaryNavDropdowns();
 
   const views = [
     { id: 'marketplace', el: document.getElementById('view-marketplace'), btn: document.getElementById('nav-btn-marketplace') },
-    { id: 'new-cars', el: document.getElementById('view-new-cars'), btn: document.getElementById('nav-btn-new-cars') },
-    { id: 'old-cars', el: document.getElementById('view-old-cars'), btn: document.getElementById('nav-btn-old-cars') },
-    { id: 'browse-more', el: document.getElementById('view-browse-more'), btn: document.getElementById('nav-btn-browse-more') },
-    { id: 'gallery', el: document.getElementById('view-gallery'), btn: document.getElementById('nav-btn-gallery') },
-    { id: 'blogs', el: document.getElementById('view-blogs'), btn: document.getElementById('nav-btn-blogs') },
-    { id: 'youtube', el: document.getElementById('view-youtube'), btn: document.getElementById('nav-btn-youtube') },
-    { id: 'dealers-directory', el: document.getElementById('view-dealers-directory'), btn: document.getElementById('nav-btn-dealers') },
+    { id: 'new-cars', el: document.getElementById('view-new-cars'), btn: null },
+    { id: 'old-cars', el: document.getElementById('view-old-cars'), btn: null },
+    { id: 'browse-more', el: document.getElementById('view-browse-more'), btn: null },
+    { id: 'gallery', el: document.getElementById('view-gallery'), btn: null },
+    { id: 'blogs', el: document.getElementById('view-blogs'), btn: null },
+    { id: 'youtube', el: document.getElementById('view-youtube'), btn: null },
+    { id: 'dealers-directory', el: document.getElementById('view-dealers-directory'), btn: null },
     { id: 'spare-parts', el: document.getElementById('view-spare-parts'), btn: document.getElementById('nav-btn-parts') },
     { id: 'parts-seller-portal', el: document.getElementById('view-parts-seller-portal'), btn: null },
-    { id: 'sell-car', el: document.getElementById('view-sell-car'), btn: document.getElementById('nav-btn-sell') },
-    { id: 'financing', el: document.getElementById('view-financing'), btn: document.getElementById('nav-btn-financing') },
-    { id: 'about', el: document.getElementById('view-about'), btn: document.getElementById('nav-btn-about') },
-    { id: 'contact', el: document.getElementById('view-contact'), btn: document.getElementById('nav-btn-contact') },
-    { id: 'become-dealer', el: document.getElementById('view-become-dealer'), btn: document.getElementById('nav-btn-become-dealer') },
+    { id: 'sell-car', el: document.getElementById('view-sell-car'), btn: null },
+    { id: 'financing', el: document.getElementById('view-financing'), btn: null },
+    { id: 'about', el: document.getElementById('view-about'), btn: null },
+    { id: 'contact', el: document.getElementById('view-contact'), btn: null },
+    { id: 'become-dealer', el: document.getElementById('view-become-dealer'), btn: null },
     { id: 'buyer-account', el: document.getElementById('view-buyer-account'), btn: document.getElementById('nav-btn-buyer-account') },
     { id: 'dealer-portal', el: document.getElementById('view-dealer-portal'), btn: document.getElementById('nav-btn-portal') },
     { id: 'dealer-forgot-password', el: document.getElementById('view-dealer-forgot-password'), btn: null },
@@ -664,19 +670,26 @@ function switchView(viewName, options = {}) {
     { id: 'showroom-owners-pk', el: document.getElementById('view-showroom-owners-pk'), btn: document.getElementById('nav-btn-showroom-owners-pk') }
   ];
 
+  const isPartsView = viewName === 'spare-parts' || viewName === 'parts-seller-portal';
+  const navCarsBtn = document.getElementById('nav-btn-marketplace');
+  const navPartsBtn = document.getElementById('nav-btn-parts');
+  const activeNavCls = "px-4 py-2 rounded-xl text-xs sm:text-sm font-black uppercase tracking-wider transition-all text-slate-950 bg-amber-500 border border-amber-400 shadow-md shadow-amber-500/20 flex items-center space-x-2";
+  const idleNavCls = "px-4 py-2 rounded-xl text-xs sm:text-sm font-black uppercase tracking-wider transition-all text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-700 flex items-center space-x-2";
+
+  if (navCarsBtn) navCarsBtn.className = !isPartsView ? activeNavCls : idleNavCls;
+  if (navPartsBtn) navPartsBtn.className = isPartsView ? activeNavCls : idleNavCls;
+
   views.forEach(v => {
     if (v.el) v.el.classList.add('hidden');
-    if (v.btn) {
-      if (v.id === 'become-dealer') {
-        v.btn.className = "shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 transition-colors border border-amber-500/30 flex items-center space-x-1.5";
-      } else if (v.id === 'buyer-account') {
-        v.btn.className = "shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10 transition-colors border border-emerald-500/30 flex items-center space-x-1.5";
+    if (v.btn && v.id !== 'marketplace' && v.id !== 'spare-parts') {
+      if (v.id === 'buyer-account') {
+        v.btn.className = "px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-emerald-400 hover:bg-emerald-500/10 border border-emerald-500/30 transition-colors flex items-center space-x-1";
       } else if (v.id === 'owner-console') {
-        v.btn.className = "flex shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors border border-rose-500/30 items-center space-x-1.5";
+        v.btn.className = "flex px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-rose-400 hover:bg-rose-500/10 border border-rose-500/30 items-center space-x-1";
       } else if (v.id === 'showroom-owners-pk') {
-        v.btn.className = (appState.isOwnerAuthenticated ? "flex " : "hidden ") + "shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 transition-colors border border-amber-500/30 items-center space-x-1.5";
+        v.btn.className = (appState.isOwnerAuthenticated ? "flex " : "hidden ") + "px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-amber-400 border border-amber-500/30 items-center space-x-1";
       } else {
-        v.btn.className = "shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/50 transition-colors flex items-center space-x-1.5";
+        v.btn.className = "px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white hover:bg-slate-800/50 transition-colors flex items-center space-x-1";
       }
     }
   });
@@ -691,9 +704,9 @@ function switchView(viewName, options = {}) {
   const active = views.find(v => v.id === viewName);
   if (active && active.el) {
     active.el.classList.remove('hidden');
-    if (active.btn) {
+    if (active.btn && active.id !== 'marketplace' && active.id !== 'spare-parts') {
       if (active.id !== 'showroom-owners-pk' || appState.isOwnerAuthenticated) {
-        active.btn.className = "shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors text-slate-950 bg-amber-500 border border-amber-400 shadow-md shadow-amber-500/20 flex items-center space-x-1.5";
+        active.btn.className = "px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors text-slate-950 bg-amber-500 border border-amber-400 shadow-md shadow-amber-500/20 flex items-center space-x-1";
       }
     }
   }
@@ -1258,6 +1271,14 @@ function filterCars() {
 
     if (conditionCheckboxes.length > 0 && !conditionCheckboxes.includes(car.condition)) return false;
 
+    const catPreset = (typeof appState !== 'undefined' && appState.vehicleCategoryPreset) || 'all';
+    const isSuvBody = String(car.bodyStyle || '').toLowerCase() === 'suv';
+    if ((catPreset === 'all-cars' || catPreset === 'new-cars' || catPreset === 'used-cars') && isSuvBody) return false;
+    if ((catPreset === 'all-suvs' || catPreset === 'new-suvs' || catPreset === 'used-suvs') && !isSuvBody) return false;
+    if (catPreset === 'featured' && !car.featured) return false;
+    if (catPreset === 'dealer' && (dealer?.sellerType === 'Individual' || car.sellerType === 'Individual')) return false;
+    if (catPreset === 'private' && dealer?.sellerType !== 'Individual' && car.sellerType !== 'Individual') return false;
+
     if (keyword) {
       const matchText = `${car.make} ${car.model} ${car.year} ${car.bodyStyle} ${car.engine || ''} ${car.fuelType || ''} ${car.transmission || ''} ${dealer?.location || ''} ${car.description || ''} ${car.features?.join(' ') || ''}`.toLowerCase();
       if (!matchText.includes(keyword)) return false;
@@ -1703,8 +1724,13 @@ function assignAutoDealerAvatar() {
 async function handleDealerRegistration(e) {
   e.preventDefault();
 
+  const sellerType = document.getElementById("reg-seller-type")?.value || 'Showroom';
   const name = document.getElementById("reg-dealer-name").value.trim();
   const owner = document.getElementById("reg-owner-name").value.trim();
+  const fatherName = (document.getElementById("reg-father-name")?.value || '').trim();
+  const cnicNumber = (document.getElementById("reg-cnic")?.value || '').trim();
+  const bankDetails = (document.getElementById("reg-bank-details")?.value || '').trim();
+  const privacyConsent = document.getElementById("reg-privacy-consent") ? document.getElementById("reg-privacy-consent").checked : true;
   const phone = document.getElementById("reg-phone").value.trim();
   const whatsapp = document.getElementById("reg-whatsapp").value.trim();
   const email = document.getElementById("reg-email").value.trim().toLowerCase();
@@ -1714,6 +1740,23 @@ async function handleDealerRegistration(e) {
   if (errBanner) {
     errBanner.classList.add("hidden");
     errBanner.textContent = "";
+  }
+
+  if (!privacyConsent) {
+    showToast("Consent Required", "Please accept the privacy & personal data protection consent before submitting.", "error");
+    return;
+  }
+
+  const vehOtp = (typeof digitalAppsState !== 'undefined' && digitalAppsState.vehOtp) || {};
+  const docs = (typeof digitalAppsState !== 'undefined' && digitalAppsState.docs) || {};
+
+  if (!vehOtp.verifiedProof) {
+    if (errBanner) {
+      errBanner.textContent = "Mandatory Mobile OTP Verification: Click Send OTP and verify your 6-digit code first.";
+      errBanner.classList.remove("hidden");
+    }
+    showToast("OTP Verification Required", "Please verify your mobile number with the 6-digit OTP first.", "error");
+    return;
   }
 
   if (typeof validateDealerPasswordRules === "function") {
@@ -1753,7 +1796,44 @@ async function handleDealerRegistration(e) {
   const address = document.getElementById("reg-address").value.trim();
   const license = document.getElementById("reg-license")?.value.trim() || '';
   const avatar = document.getElementById("reg-avatar")?.value.trim() || SAMPLE_DEALER_AVATARS[0];
-  const bio = document.getElementById("reg-bio")?.value.trim() || `Authorized showroom managed by ${owner} in ${city}, ${country}.`;
+  const bio = document.getElementById("reg-bio")?.value.trim() || `Verified ${sellerType} managed by ${owner} in ${city}, ${country}.`;
+
+  let applicationId = `APP-VEH-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
+  if (typeof submitDigitalApplicationToBackend === "function") {
+    const appRes = await submitDigitalApplicationToBackend({
+      kind: 'vehicle_seller',
+      applicationId,
+      sellerType,
+      businessName: name,
+      fullName: owner,
+      fatherName,
+      cnicNumber,
+      bankAccount: bankDetails,
+      phone,
+      whatsapp,
+      email,
+      country,
+      city,
+      address,
+      otpVerifiedToken: vehOtp.verifiedProof,
+      privacyConsent,
+      cnicFront: docs.vehCnicFront || '',
+      cnicBack: docs.vehCnicBack || '',
+      vehicleRegBook: docs.vehRegBook || '',
+      ownershipCert: docs.vehOwnershipCert || '',
+      transferDoc: docs.vehTransferDoc || '',
+      supportingDocs: docs.vehSupportingDocs || []
+    });
+    if (!appRes?.ok) {
+      if (errBanner) {
+        errBanner.textContent = appRes?.message || "Application validation failed.";
+        errBanner.classList.remove("hidden");
+      }
+      showToast("Application Error", appRes?.message || "Please verify all required identity & ownership fields.", "error");
+      return;
+    }
+    applicationId = appRes.applicationId || applicationId;
+  }
 
   const countryLower = country.toLowerCase();
   const countryCode = countryLower.includes('pakistan') || countryLower === 'pk' ? 'PK' :
@@ -1768,9 +1848,14 @@ async function handleDealerRegistration(e) {
     (appState.currentCountry !== 'ALL' ? appState.currentCountry : 'US');
 
   const newRequest = {
-    id: "req-" + Date.now(),
+    id: applicationId,
+    applicationId,
+    sellerType,
     name: name,
     owner: owner,
+    fatherName,
+    cnicMasked: cnicNumber ? `${cnicNumber.slice(0, 5)}••••${cnicNumber.slice(-2)}` : '',
+    otpVerified: true,
     phone: phone,
     whatsapp: whatsapp,
     email: email,
@@ -1783,6 +1868,13 @@ async function handleDealerRegistration(e) {
     license: license,
     avatar: avatar,
     description: bio,
+    documents: {
+      cnicFront: docs.vehCnicFront || '',
+      cnicBack: docs.vehCnicBack || '',
+      vehicleRegBook: docs.vehRegBook || '',
+      ownershipCert: docs.vehOwnershipCert || '',
+      transferDoc: docs.vehTransferDoc || ''
+    },
     status: "pending",
     reviewNote: "",
     submittedAt: new Date().toISOString()
@@ -1805,14 +1897,14 @@ async function handleDealerRegistration(e) {
   if (banner) {
     banner.classList.remove("hidden");
     if (bannerText) {
-      bannerText.textContent = `Application ${newRequest.id} for "${name}" (${city}, ${country}) has been delivered${cloudSaved ? ' to Supabase Cloud' : ''} for owner verification and approval.`;
+      bannerText.innerHTML = `Application ID <strong class="font-mono text-amber-300">${escapeHtml(applicationId)}</strong> for "${escapeHtml(name)}" (${escapeHtml(sellerType)} &bull; ${escapeHtml(city)}, ${escapeHtml(country)}) submitted${cloudSaved ? ' to Supabase Cloud' : ''} with OTP + ownership docs. Vehicle publishing stays blocked until Owner Admin approves. <button type="button" onclick="openApplicationTrackerModal('${escapeHtml(applicationId)}')" class="ml-2 underline font-extrabold text-sky-300">Track Application Status</button>`;
     }
     banner.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   if (appState.isOwnerAuthenticated) renderOwnerConsole();
 
-  showToast("Request Submitted!", `"${name}" application received${cloudSaved ? ' and synced to Supabase' : ''} for owner approval.`, "success");
+  showToast("Digital Application Submitted!", `Application ID ${applicationId} created for manual verification.`, "success");
   lucide.createIcons();
 }
 
@@ -4660,10 +4752,11 @@ function assignAutoBuyerAvatar() {
   input.value = pick;
 }
 
-function handleBuyerRegistration(e) {
+async function handleBuyerRegistration(e) {
   e.preventDefault();
 
   const fullName = document.getElementById("buyer-reg-name").value.trim();
+  const fatherName = (document.getElementById("buyer-reg-father-name")?.value || '').trim();
   const username = document.getElementById("buyer-reg-username").value.trim().replace(/^@/, '');
   const dob = document.getElementById("buyer-reg-dob").value;
   const idNumber = document.getElementById("buyer-reg-id-number").value.trim();
@@ -4678,6 +4771,7 @@ function handleBuyerRegistration(e) {
   const budgetRange = document.getElementById("buyer-reg-budget").value;
   const preferredVehicleType = document.getElementById("buyer-reg-vehicle-type").value;
   const paymentMethod = document.getElementById("buyer-reg-payment").value;
+  const interestDetails = (document.getElementById("buyer-reg-interest")?.value || '').trim();
   const avatar = document.getElementById("buyer-reg-avatar")?.value.trim() || SAMPLE_DEALER_AVATARS[1];
   const password = document.getElementById("buyer-reg-password").value;
   const confirmPassword = document.getElementById("buyer-reg-confirm-password").value;
@@ -4700,12 +4794,39 @@ function handleBuyerRegistration(e) {
     return;
   }
 
+  const buyerOtp = (typeof digitalAppsState !== 'undefined' && digitalAppsState.buyerOtp) || {};
+  let applicationId = `APP-BUY-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
+  if (typeof submitDigitalApplicationToBackend === "function") {
+    const appRes = await submitDigitalApplicationToBackend({
+      kind: 'buyer',
+      applicationId,
+      fullName,
+      fatherName: fatherName || fullName,
+      cnicNumber: idNumber,
+      phone,
+      whatsapp,
+      email,
+      country,
+      city,
+      address,
+      interestDetails: interestDetails || `${preferredVehicleType} (${budgetRange})`,
+      otpVerifiedToken: buyerOtp.verifiedProof || '',
+      privacyConsent: true
+    });
+    if (appRes?.ok && appRes.applicationId) {
+      applicationId = appRes.applicationId;
+    }
+  }
+
   const newBuyer = {
     id: "buyer-" + Date.now(),
+    applicationId,
     fullName,
+    fatherName,
     username,
     dob,
-    idNumber,
+    idNumberMasked: idNumber ? `${idNumber.slice(0, 5)}••••${idNumber.slice(-2)}` : '',
+    otpVerified: Boolean(buyerOtp.verifiedProof),
     email,
     phone,
     whatsapp,
@@ -4717,6 +4838,7 @@ function handleBuyerRegistration(e) {
     budgetRange,
     preferredVehicleType,
     paymentMethod,
+    interestDetails,
     avatar,
     password,
     verifiedBuyer: true,
@@ -4740,6 +4862,7 @@ function handleBuyerRegistration(e) {
   }
 
   appState.buyerRegistrationNotice = {
+    applicationId,
     fullName,
     username,
     email,
@@ -4748,7 +4871,7 @@ function handleBuyerRegistration(e) {
 
   updateBuyerNavLabel();
   renderBuyerAccountView();
-  showToast("Buyer Account Created Successfully!", `Welcome ${fullName}! Your verified buyer profile (@${username}) is active.`, "success");
+  showToast("Buyer Application Registered!", `Welcome ${fullName}! Application ID: ${applicationId}`, "success");
 }
 
 function handleBuyerLogin(e) {
@@ -4846,9 +4969,9 @@ function renderBuyerAccountView() {
               <i data-lucide="check-circle-2" class="w-6 h-6"></i>
             </div>
             <div>
-              <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold uppercase tracking-wider">Registration Successful</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold uppercase tracking-wider">Registration Successful${regNotice.applicationId ? ` &bull; ${escapeHtml(regNotice.applicationId)}` : ''}</span>
               <h4 class="text-base font-extrabold text-white mt-1">Welcome to Desi Hood Cars, ${escapeHtml(regNotice.fullName)}!</h4>
-              <p class="text-xs text-emerald-200/90 mt-0.5">Your buyer account (@${escapeHtml(regNotice.username)} &bull; ${escapeHtml(regNotice.email)}) is verified. Inquiries auto-fill your details and save here.</p>
+              <p class="text-xs text-emerald-200/90 mt-0.5">Your buyer profile (@${escapeHtml(regNotice.username)} &bull; ${escapeHtml(regNotice.email)}) is active${regNotice.applicationId ? ` (Tracking ID: <strong class="font-mono text-amber-300">${escapeHtml(regNotice.applicationId)}</strong>)` : ''}. Inquiries &amp; part orders link cleanly here.</p>
             </div>
           </div>
           <button onclick="appState.buyerRegistrationNotice=null; renderBuyerAccountView();" class="px-3 py-1.5 rounded-xl bg-slate-900/80 border border-slate-700 text-xs text-slate-300 hover:text-white shrink-0">Dismiss</button>
@@ -5685,9 +5808,20 @@ function renderOwnerRequestsList() {
     const waDigits = (req.whatsapp || req.phone || '').replace(/[^0-9]/g, '');
     const statusBadge = req.status === 'approved'
       ? `<span class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-black uppercase">Approved</span>`
+      : req.status === 'docs_requested'
+      ? `<span class="px-2.5 py-1 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/40 text-[10px] font-black uppercase">Docs Requested</span>`
       : req.status === 'rejected'
       ? `<span class="px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[10px] font-black uppercase">Rejected</span>`
       : `<span class="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-black uppercase">Pending Owner Approval</span>`;
+
+    const docs = req.documents || {};
+    const docList = [
+      ['CNIC Front', docs.cnicFront],
+      ['CNIC Back', docs.cnicBack],
+      ['Reg Book', docs.vehicleRegBook],
+      ['Ownership Cert', docs.ownershipCert],
+      ['Transfer Doc', docs.transferDoc]
+    ].filter(([, val]) => Boolean(val));
 
     return `
       <div class="glass-panel p-6 rounded-3xl border ${req.status === 'pending' ? 'border-amber-500/40' : 'border-slate-800'} space-y-4">
@@ -5698,20 +5832,25 @@ function renderOwnerRequestsList() {
               <div class="flex flex-wrap items-center gap-2">
                 <h4 class="text-lg font-extrabold text-white">${escapeHtml(req.name)}</h4>
                 ${statusBadge}
+                ${req.applicationId ? `<span class="px-2 py-0.5 rounded bg-slate-950 border border-slate-700 font-mono text-[10px] text-amber-300">${escapeHtml(req.applicationId)}</span>` : ''}
+                ${req.sellerType ? `<span class="px-2 py-0.5 rounded bg-purple-500/15 border border-purple-500/30 text-[10px] text-purple-300 font-bold">${escapeHtml(req.sellerType)}</span>` : ''}
               </div>
-              <p class="text-xs text-slate-400 mt-0.5">Owner / Rep: <strong class="text-slate-200">${escapeHtml(req.owner)}</strong> &bull; Submitted ${new Date(req.submittedAt).toLocaleString()}</p>
+              <p class="text-xs text-slate-400 mt-0.5">Applicant: <strong class="text-slate-200">${escapeHtml(req.owner)}</strong>${req.fatherName ? ` (S/O ${escapeHtml(req.fatherName)})` : ''} &bull; Submitted ${new Date(req.submittedAt).toLocaleString()}</p>
             </div>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            ${req.status === 'pending' ? `
+            ${(req.status === 'pending' || req.status === 'docs_requested') ? `
               <button onclick="approveDealerRequest('${req.id}')" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs flex items-center space-x-1.5 transition-colors">
                 <i data-lucide="check-circle" class="w-4 h-4"></i>
-                <span>Approve Dealer</span>
+                <span>Approve Seller</span>
+              </button>
+              <button onclick="requestDocsDealerRequest('${req.id}')" class="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-slate-950 border border-sky-500/40 font-bold text-xs transition-colors">
+                Request Additional Docs
               </button>
               <button onclick="rejectDealerRequest('${req.id}')" class="px-4 py-2 rounded-xl bg-rose-600/25 hover:bg-rose-600/40 border border-rose-500/50 text-rose-300 font-bold text-xs flex items-center space-x-1.5 transition-colors">
                 <i data-lucide="x-circle" class="w-4 h-4"></i>
-                <span>Reject Request</span>
+                <span>Reject</span>
               </button>
             ` : `
               <button onclick="deleteDealerRequestRecord('${req.id}')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">
@@ -5721,24 +5860,25 @@ function renderOwnerRequestsList() {
           </div>
         </div>
 
-        <!-- Complete Submitted Dealer Details -->
+        <!-- Complete Submitted Seller Verification Details (Admin Private View Only) -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-950/80 border border-slate-800 text-xs">
           <div class="space-y-1">
-            <span class="text-[10px] font-bold uppercase text-slate-500 block">Contact Numbers &amp; Email</span>
-            <p class="text-slate-200">Phone: <span class="font-semibold">${escapeHtml(req.phone)}</span></p>
+            <span class="text-[10px] font-bold uppercase text-slate-500 block">Contact &amp; OTP Status</span>
+            <p class="text-slate-200">Phone: <span class="font-semibold">${escapeHtml(req.phone)}</span> ${req.otpVerified ? '<span class="text-emerald-400 font-bold">(OTP Verified)</span>' : ''}</p>
             <p class="text-slate-200">WhatsApp: <a href="https://wa.me/${waDigits}" target="_blank" class="text-emerald-400 hover:underline font-semibold">${escapeHtml(req.whatsapp)}</a></p>
             <p class="text-slate-200">Email: <span class="text-sky-400">${escapeHtml(req.email)}</span></p>
           </div>
           <div class="space-y-1">
-            <span class="text-[10px] font-bold uppercase text-slate-500 block">Location &amp; License</span>
-            <p class="text-slate-200">City / Country: <span class="font-semibold">${escapeHtml(req.location)}</span></p>
-            <p class="text-slate-200">Street Address: <span>${escapeHtml(req.address)}</span></p>
-            <p class="text-slate-200">License / Tax ID: <span class="font-mono text-amber-300">${escapeHtml(req.license || 'Not Provided')}</span></p>
+            <span class="text-[10px] font-bold uppercase text-slate-500 block">Identity, Address &amp; License</span>
+            <p class="text-slate-200">CNIC (Private): <span class="font-mono text-amber-300">${escapeHtml(req.cnicMasked || 'N/A')}</span></p>
+            <p class="text-slate-200">Location: <span class="font-semibold">${escapeHtml(req.location)}</span></p>
+            <p class="text-slate-200">Address: <span>${escapeHtml(req.address)}</span></p>
           </div>
           <div class="space-y-1">
-            <span class="text-[10px] font-bold uppercase text-slate-500 block">Dealership Bio &amp; Specialties</span>
-            <p class="text-slate-300 leading-relaxed">${escapeHtml(req.description)}</p>
-            ${req.reviewNote ? `<p class="text-rose-300 font-semibold pt-1">Owner Note: ${escapeHtml(req.reviewNote)}</p>` : ''}
+            <span class="text-[10px] font-bold uppercase text-slate-500 block">Uploaded Docs &amp; Review Notes</span>
+            ${docList.length ? `<div class="flex flex-wrap gap-1.5">${docList.map(([label]) => `<span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold">${escapeHtml(label)}</span>`).join('')}</div>` : '<p class="text-slate-500">Legacy text application (no file scans attached)</p>'}
+            <p class="text-slate-300 leading-relaxed pt-1">${escapeHtml(req.description)}</p>
+            ${req.reviewNote ? `<p class="text-rose-300 font-semibold pt-1">Admin Note: ${escapeHtml(req.reviewNote)}</p>` : ''}
           </div>
         </div>
       </div>
@@ -5751,7 +5891,7 @@ function renderOwnerRequestsList() {
 async function approveDealerRequest(reqId) {
   if (!requireOwnerAccess()) return;
   const req = appState.dealerRequests.find(r => r.id === reqId);
-  if (!req || req.status !== 'pending') return;
+  if (!req || (req.status !== 'pending' && req.status !== 'docs_requested')) return;
 
   req.status = 'approved';
   req.reviewedAt = new Date().toISOString();
@@ -5763,13 +5903,14 @@ async function approveDealerRequest(reqId) {
     ? Object.assign(existingDealer, {
         name: req.name,
         owner: req.owner,
+        sellerType: req.sellerType || existingDealer.sellerType || 'Dealer',
         phone: req.phone,
         whatsapp: req.whatsapp,
         email: req.email,
         passwordHash: req.passwordHash || existingDealer.passwordHash || '',
         location: req.location,
         country: req.country || existingDealer.country || 'US',
-        address: req.address,
+        address: req.city ? `${req.city}, ${req.countryName || req.country || ''}` : req.address,
         license: req.license || existingDealer.license || '',
         avatar: req.avatar || existingDealer.avatar || SAMPLE_DEALER_AVATARS[0],
         description: req.description,
@@ -5778,6 +5919,7 @@ async function approveDealerRequest(reqId) {
       })
     : {
         id: "dealer-" + Date.now(),
+        sellerType: req.sellerType || 'Dealer',
         name: req.name,
         owner: req.owner,
         phone: req.phone,
@@ -5786,7 +5928,7 @@ async function approveDealerRequest(reqId) {
         passwordHash: req.passwordHash || '',
         location: req.location,
         country: req.country || 'US',
-        address: req.address,
+        address: req.city ? `${req.city}, ${req.countryName || req.country || ''}` : req.address,
         license: req.license || '',
         avatar: req.avatar || SAMPLE_DEALER_AVATARS[0],
         description: req.description,
@@ -5815,19 +5957,57 @@ async function approveDealerRequest(reqId) {
     if (typeof mapRequestToRow === "function") {
       ops.push(sbUpsertRecord("dealer_requests", mapRequestToRow(req)));
     }
-    const results = await Promise.all(ops);
-    results.forEach((r) => {
-      if (r && !r.ok) console.error("Approve sync error:", r.error);
-    });
+    await Promise.all(ops);
   }
+  fetch('/api/applications', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'admin-review',
+      adminEmail: OWNER_EMAIL,
+      adminPin: getOwnerPin(),
+      application: req,
+      decision: 'approved',
+      note: 'Verified Seller badge granted.'
+    })
+  }).catch(() => null);
 
-  showToast("Dealer Approved!", `"${dealerRecord.name}" is now an active verified dealer on Desi Hood Cars.`, "success");
+  showToast("Seller Verified & Approved!", `"${dealerRecord.name}" is now an active Verified Seller.`, "success");
+}
+
+async function requestDocsDealerRequest(reqId) {
+  if (!requireOwnerAccess()) return;
+  const req = appState.dealerRequests.find(r => r.id === reqId);
+  if (!req) return;
+  const reason = prompt(`Specify additional documents needed from "${req.name}":`, "Please upload a clearer photo of the original Vehicle Registration Card / Ownership Certificate.");
+  if (reason === null) return;
+  req.status = 'docs_requested';
+  req.reviewNote = reason.trim();
+  req.reviewedAt = new Date().toISOString();
+  saveAllState();
+  if (typeof sbUpsertRecord === "function" && typeof mapRequestToRow === "function") {
+    await sbUpsertRecord("dealer_requests", mapRequestToRow(req));
+  }
+  fetch('/api/applications', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'admin-review',
+      adminEmail: OWNER_EMAIL,
+      adminPin: getOwnerPin(),
+      application: req,
+      decision: 'docs_requested',
+      note: req.reviewNote
+    })
+  }).catch(() => null);
+  renderOwnerConsole();
+  showToast("Additional Docs Requested", `Applicant "${req.name}" notified of requested documents.`, "info");
 }
 
 async function rejectDealerRequest(reqId) {
   if (!requireOwnerAccess()) return;
   const req = appState.dealerRequests.find(r => r.id === reqId);
-  if (!req || req.status !== 'pending') return;
+  if (!req || (req.status !== 'pending' && req.status !== 'docs_requested')) return;
 
   const reason = prompt(`Optional rejection reason for "${req.name}":`, "Incomplete verification or does not meet marketplace standards.");
   if (reason === null) return;
@@ -5840,6 +6020,18 @@ async function rejectDealerRequest(reqId) {
     const res = await sbUpsertRecord("dealer_requests", mapRequestToRow(req));
     if (!res.ok) console.error("Reject request sync error:", res.error);
   }
+  fetch('/api/applications', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'admin-review',
+      adminEmail: OWNER_EMAIL,
+      adminPin: getOwnerPin(),
+      application: req,
+      decision: 'rejected',
+      note: req.reviewNote
+    })
+  }).catch(() => null);
 
   renderOwnerConsole();
   showToast("Request Rejected", `Dealer application for "${req.name}" has been rejected.`, "info");
